@@ -2,6 +2,19 @@
 
 Real Sky is a management system for real estate businesses. Agencies use it to manage their **properties**, their **customers**, and the **equipment they sell**.
 
+## Documentation
+
+Technical docs are in [`docs/`](docs/README.md):
+
+- [Architecture](docs/architecture.md)
+- [Data model](docs/data-model.md)
+- [Visualization (building spins, 3D, 360° tours)](docs/visualization.md)
+- [API reference](docs/api-reference.md)
+- [Local setup and environment variables](docs/setup.md)
+- [Conventions](docs/conventions.md)
+- [Deployment](docs/deployment.md)
+- [Open questions](docs/open-questions.md)
+
 ## Stack
 
 | Part | Tech |

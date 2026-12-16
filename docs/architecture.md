@@ -1,0 +1,214 @@
+# Architecture
+
+## Overview
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    A[Staff app<br/>Vue 3 SPA]
+    B[Buyer portal<br/>Vue 3 SPA]
+    C[Public listing pages]
+    T[Telegram bot]
+  end
+
+  subgraph API["NestJS API (/api/v1)"]
+    G[Auth guard + tenant context]
+    M[Feature modules]
+    W[Webhooks]
+  end
+
+  subgraph Data
+    P[(PostgreSQL 16)]
+    R[(Redis)]
+    S[(S3-compatible storage)]
+  end
+
+  Q[BullMQ workers]
+
+  subgraph External
+    TB[Telebirr]
+    CH[Chapa]
+    SMS[SMS gateway]
+    TG[Telegram Bot API]
+    META[Meta Graph API]
+  end
+
+  A & B & C --> G --> M
+  T --> W
+  M --> P
+  M --> R
+  M -- signed URLs --> S
+  M -- enqueue --> R --> Q
+  Q --> P
+  Q --> SMS & TG
+  M --> TB & CH
+  TB & CH & META --> W
+```
+
+| Part | Technology | Status |
+| --- | --- | --- |
+| Frontend | Vue 3, Vite, TypeScript, Vue Router, Pinia | **Built** |
+| UI kit | PrimeVue or Naive UI | **Planned** (not chosen) |
+| i18n | vue-i18n (Amharic and English) | **Planned** |
+| Backend | NestJS 10, TypeScript | **Built** |
+| ORM | TypeORM 0.3 | **Built** |
+| Validation | class-validator, class-transformer, global `ValidationPipe` | **Built** |
+| Database | PostgreSQL 16 | **Built** (Docker Compose) |
+| Auth | JWT access token + rotating refresh token | **Planned** |
+| Cache and queues | Redis + BullMQ | **Planned** |
+| File storage | S3-compatible (AWS S3, Cloudflare R2, MinIO) | **Planned** |
+| PDF generation | HTML templates rendered to PDF in a worker | **Planned** |
+| Containers | Docker, Docker Compose | **Built** for the database only |
+
+## Frontend
+
+**Built today**
+
+- One Vue 3 single-page app in `frontend/`, built with Vite.
+- `src/router/index.ts`: routes for `/`, `/properties`, `/customers`, `/equipment-sales`.
+- `src/api/client.ts`: a small `fetch` wrapper reading `VITE_API_URL`, with `get`, `post`, `patch`, `delete`.
+- `src/stores/resource.ts`: `defineResourceStore<T>()` builds a Pinia store with `items`, `loading`, `error`, `fetchAll`, `create`, `update`, `remove` for any REST resource.
+- `src/api/types.ts`: TypeScript types that mirror the backend entities by hand.
+
+**Planned**
+
+- **Three surfaces, one codebase at first:** the staff app (company admin, agents, finance), the buyer portal and public listing pages. They start as route groups in the same app (`/app/*`, `/portal/*`, `/p/:companySlug/*`) with separate layouts, and can be split later if bundle size or SEO needs it. Public pages may move to server-side rendering (for example Nuxt) if search ranking matters; that is a later decision.
+- **Feature folders:** move from `views/` + `stores/` to `src/modules/<feature>/` (views, components, store, api) as features grow. See [conventions](conventions.md).
+- **Auth in the client:** access token kept in memory, refresh token in an `httpOnly` cookie; the API client retries once on 401 after calling `/auth/refresh`. Route guards check role.
+- **Shared types:** generate client types from the backend's OpenAPI spec instead of copying them by hand.
+- **Visual inventory:** the building map and floor plans are drawn with SVG from the `/projects/:id/inventory` payload. Each unit cell is colored by status. 3D is out of the MVP (open question 4). The full plan for spins, 3D and 360° tours is in [visualization](visualization.md).
+- **Mobile first:** agents and buyers mostly use phones; every screen is designed for narrow widths first. Images are lazy loaded in responsive sizes.
+
+## Backend
+
+**Built today**
+
+- NestJS app in `backend/`. `main.ts` sets the global prefix `api`, CORS from `CORS_ORIGIN`, and a global `ValidationPipe` with `whitelist` and `transform`.
+- `AppModule` wires `ConfigModule` (global) and `TypeOrmModule.forRootAsync` reading `POSTGRES_*` variables, with `autoLoadEntities` and `synchronize` controlled by `DB_SYNCHRONIZE`.
+- Three feature modules, each with entity, DTOs, service and controller: `properties`, `customers`, `equipment-sales`.
+- `common/numeric.transformer.ts` turns PostgreSQL `NUMERIC` strings into numbers.
+
+**Planned module map**
+
+| Module | Responsibility | Phase |
+| --- | --- | --- |
+| `auth` | Login, refresh, logout, password reset, buyer OTP (open question 1) | 0 |
+| `companies` | Tenants, plans, settings, public slug | 0 |
+| `users` | Staff users, roles, language preference | 0 |
+| `projects` | Projects, buildings, floors, unit types, units, inventory view | 1 |
+| `customers` | Customer profiles, timeline, duplicate detection by phone | 1 |
+| `leads` | Leads, stages, assignment, routing rules, follow-up tasks | 1 |
+| `sales` | Reservations, sales, price changes and discount approvals | 1 |
+| `payments` | Payment plan templates, installments, payments, receipts, provider adapters | 1 (manual), 2 (online) |
+| `documents` | File metadata, contract templates, PDF generation | 2 |
+| `notifications` | SMS, email and Telegram reminders | 2 |
+| `catalog` | Products, stock, orders (shape is open question 2) | 3 |
+| `media` | Media library, processing, tours | 1 (library), 3 (tours) |
+| `marketing` | Campaigns, tracked links, ad spend, Meta lead ads | 1 (links), 2 (Meta) |
+| `reports` | Inventory, sales, collections, lead funnel | 1 |
+| `audit` | Activity log written by an interceptor | 0 |
+| `public` | Unauthenticated listing pages and lead form | 2 |
+
+Each module owns its entities and exposes a service; other modules call that service rather than its repository. Cross-module side effects (for example "payment recorded → update installment → maybe update sale status → send receipt") go through NestJS events or BullMQ jobs, not direct chains of calls.
+
+## How the parts talk
+
+- **Browser → API:** JSON over HTTPS. Today the base path is `/api`; the planned versioned path is `/api/v1`. See [API reference](api-reference.md).
+- **API → PostgreSQL:** TypeORM repositories. Work that must be all-or-nothing (reserve a unit, record a payment) runs in one transaction.
+- **API → Redis:** BullMQ queues for slow or scheduled work, plus short-lived caches (inventory payloads) and rate-limit counters.
+- **API → storage:** the API never streams large files. It issues pre-signed upload URLs; the browser uploads directly; the API then records the object key. Downloads use short-lived signed GET URLs.
+- **Providers → API:** payment and Meta callbacks hit `/api/v1/webhooks/:provider`. Each webhook is verified, stored raw, and processed idempotently by a job.
+
+## Multi-tenancy (Planned)
+
+- One database, shared schema. Every company-owned table has a non-null `company_id` (UUID) with a foreign key to `companies` and an index.
+- **Request context:** after authentication, a guard puts `{ userId, companyId, role }` in request-scoped context (AsyncLocalStorage). Services read `companyId` from there, never from the request body.
+- **Query scoping:** a base repository helper adds `company_id = :companyId` to every query, and `company_id` is set automatically on insert.
+- **Row-level security as a backstop:** each request runs `SET LOCAL app.company_id = '<uuid>'` inside its transaction, and RLS policies on company-owned tables allow only matching rows. A bug in application code then returns nothing instead of another company's data.
+- **Super admin** requests run with a separate database role that bypasses RLS, and every such request is written to the audit log.
+- **Public pages** resolve the company from `:companySlug` and read only published data.
+- Unique constraints include `company_id` where the value is unique per company (for example unit `code` within a building, customer phone).
+
+## Authentication and authorization (Planned)
+
+- **Staff:** email or phone + password. Passwords hashed with argon2id. Login returns a short-lived access JWT (about 15 minutes) and sets a refresh token in an `httpOnly`, `Secure`, `SameSite=Lax` cookie. Refresh tokens are stored hashed in `refresh_tokens`, rotated on every use, and revoked on logout or reuse.
+- **Buyers:** depends on open question 1. If buyers sign in, the likely flow is phone number + one-time SMS code, since phone is the common identifier in Ethiopia.
+- **Roles:** `super_admin`, `company_admin`, `sales_agent`, `finance_officer`, `buyer`, and possibly `broker` (open question 10). Checked with a `@Roles()` decorator and a guard.
+- **Record rules:** agents see their own leads by default; managers see all. Discounts above a role's limit need approval. These live in services, not only in the UI.
+- **Rate limits:** `@nestjs/throttler` on auth and public endpoints.
+
+## File and media storage (Planned)
+
+- Object storage bucket per environment, private by default. Keys look like `companies/{companyId}/{kind}/{uuid}.{ext}`.
+- **Upload flow:** `POST /media/uploads` returns a pre-signed PUT URL and a pending record; the client uploads; `POST /media/:id/complete` confirms and enqueues processing.
+- **Processing job:** generate WebP sizes (thumb, medium, large), strip EXIF location, add the company watermark where the setting is on. Face and plate blurring and AI staging are later phases.
+- **Delivery:** published listing media can go through a CDN; private documents (IDs, contracts, receipts) are only ever served by signed URLs that expire in minutes.
+- **Expiring share links** for media packs are a later phase: a token row with an expiry, resolved by a public endpoint.
+
+## Background jobs (Planned)
+
+BullMQ on Redis, run by a separate worker process built from the same backend code.
+
+| Queue | Jobs |
+| --- | --- |
+| `reservations` | Expire reservations at `expires_at` and free the unit. |
+| `reminders` | Daily scan for installments due soon or overdue; send SMS/Telegram/email. |
+| `documents` | Render contract and receipt PDFs. |
+| `media` | Resize, compress, watermark. |
+| `webhooks` | Process stored provider callbacks. |
+| `leads` | Reassign leads not contacted within the routing rule's time. |
+
+Jobs are idempotent and keyed by the record they act on, so a retry never double-sends or double-charges.
+
+## Payments integration (Planned)
+
+Online payment is open question 5 for order (Telebirr, Chapa or both). The design supports both behind one interface:
+
+```ts
+interface PaymentProvider {
+  name: 'telebirr' | 'chapa';
+  initiate(input: { paymentIntentId: string; amount: number; currency: 'ETB'; customer: {...}; returnUrl: string }): Promise<{ checkoutUrl: string; providerRef: string }>;
+  verifyWebhook(headers: Record<string, string>, rawBody: Buffer): boolean;
+  parseWebhook(rawBody: Buffer): { providerRef: string; status: 'succeeded' | 'failed'; amount: number };
+  verifyTransaction(providerRef: string): Promise<{ status: 'succeeded' | 'failed' | 'pending'; amount: number }>;
+}
+```
+
+Flow:
+
+1. Client calls `POST /payments/:provider/initiate` for an installment or a reservation fee.
+2. API creates a `payment_intents` row (`pending`), calls the provider, returns the checkout URL.
+3. Provider calls `/webhooks/:provider`. The API stores the raw body, verifies the signature and enqueues a job.
+4. The job calls `verifyTransaction` with the provider (never trusting the webhook alone), then in one transaction marks the intent `succeeded`, creates the `Payment`, updates the installment and writes the audit log.
+5. A receipt PDF is generated and sent.
+
+Manual payments (bank transfer, cash) skip steps 1 to 4: finance records them with a receipt image, and they can be marked `pending_confirmation` until checked. Payments are never deleted, only reversed with a linked negative entry. Provider credentials live only in environment variables.
+
+## Messaging (Planned)
+
+A `notifications` module with channel adapters: SMS (a local Ethiopian gateway, not chosen yet), Telegram Bot API, and email (SMTP). Templates exist in Amharic and English, picked by the customer's language. Every message sent is logged with its status. The unified inbox and Telegram bot are later phases (open question 12).
+
+## Internationalization and calendar (Planned)
+
+- **Languages:** Amharic (`am`) and English (`en`). The UI uses vue-i18n with one message file per language per feature. Each user and customer has a `language` field. API error messages return a stable `code` so the client can translate them.
+- **User-entered content** that needs both languages (project names, unit type descriptions, listing captions) is stored as JSONB `{ "am": "...", "en": "..." }` for those specific fields only.
+- **Fonts:** pick a font family that covers Ethiopic script (for example Noto Sans Ethiopic) for UI and PDFs.
+- **Calendar:** all dates are stored in the database as Gregorian `date` or `timestamptz` (UTC). The client converts to the Ethiopian calendar for display when the user's setting says so, through one shared date utility used by every screen and every PDF. Due dates entered in the Ethiopian calendar are converted to Gregorian before they are sent.
+- **Time zone:** display in `Africa/Addis_Ababa` by default; diaspora customers can have their own time zone.
+- **Currency:** amounts in ETB stored as `numeric(14,2)` with a `currency` column where USD is possible. USD payments store the rate used on the payment date.
+
+## Security (Planned)
+
+- HTTPS only; HSTS at the proxy.
+- Helmet headers, strict CORS allow-list from `CORS_ORIGIN`.
+- DTO validation on every input (already on via `ValidationPipe` with `whitelist`).
+- Audit log for price, discount, payment, reservation and status changes.
+- Signed URLs for every private file.
+- Secrets only in environment variables or a secrets manager, never in the repo.
+- Daily backups with a tested restore (see [deployment](deployment.md)).
+
+## Performance targets (Planned)
+
+- Building map for one project loads in under 2 seconds on a mobile connection. The inventory endpoint returns one compact payload per project and is cached in Redis, invalidated when a unit's status or price changes.
+- List endpoints are paginated (see [API reference](api-reference.md#pagination-filtering-and-sorting)).
+- Indexes on every foreign key and every `company_id`.
