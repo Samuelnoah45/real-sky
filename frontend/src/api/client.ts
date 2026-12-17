@@ -1,19 +1,101 @@
 const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000/api';
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    ...init,
-    headers: { 'Content-Type': 'application/json', ...init.headers },
-  });
-  if (!res.ok) {
-    throw new Error(`${init.method ?? 'GET'} ${path} failed with ${res.status}`);
+// The access token lives in memory only. The refresh token is an httpOnly cookie
+// the browser sends to /api/auth/refresh, so a page reload signs back in quietly.
+let accessToken: string | null = null;
+let refreshing: Promise<boolean> | null = null;
+let onSignedOut: (() => void) | null = null;
+
+export function setAccessToken(token: string | null) {
+  accessToken = token;
+}
+
+export function whenSignedOut(handler: () => void) {
+  onSignedOut = handler;
+}
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+    readonly details?: unknown,
+  ) {
+    super(message);
   }
+}
+
+async function send(path: string, init: RequestInit): Promise<Response> {
+  return fetch(`${BASE_URL}${path}`, {
+    ...init,
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...init.headers,
+    },
+  });
+}
+
+// Gets a new access token with the refresh cookie. Parallel callers share one request.
+export function refreshSession(): Promise<boolean> {
+  refreshing ??= (async () => {
+    try {
+      const res = await send('/auth/refresh', { method: 'POST' });
+      if (!res.ok) return false;
+      const body = await res.json();
+      accessToken = body.accessToken;
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setTimeout(() => (refreshing = null));
+    }
+  })();
+  return refreshing;
+}
+
+async function toError(res: Response, method: string, path: string): Promise<ApiError> {
+  try {
+    const body = await res.json();
+    const message = Array.isArray(body.message) ? body.message.join(', ') : body.message;
+    return new ApiError(res.status, body.code ?? body.error ?? 'ERROR', message ?? `${method} ${path} failed`, body.details);
+  } catch {
+    return new ApiError(res.status, 'ERROR', `${method} ${path} failed with ${res.status}`);
+  }
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const method = init.method ?? 'GET';
+  let res = await send(path, init);
+  // An expired access token gets one silent refresh and retry.
+  if (res.status === 401 && accessToken && !path.startsWith('/auth/')) {
+    if (await refreshSession()) res = await send(path, init);
+    else {
+      accessToken = null;
+      onSignedOut?.();
+    }
+  }
+  if (!res.ok) throw await toError(res, method, path);
   return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+export function query(params: Record<string, unknown>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : '';
 }
 
 export const api = {
   get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body: unknown) => request<T>(path, { method: 'POST', body: JSON.stringify(body) }),
+  post: <T>(path: string, body: unknown = {}) => request<T>(path, { method: 'POST', body: JSON.stringify(body) }),
   patch: <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
-  delete: (path: string) => request<void>(path, { method: 'DELETE' }),
+  delete: <T = void>(path: string) => request<T>(path, { method: 'DELETE' }),
 };
+
+export function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}

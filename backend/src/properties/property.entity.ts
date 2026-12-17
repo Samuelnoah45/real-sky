@@ -1,3 +1,4 @@
+import { OwnedRecord } from '../modules/access/ownership';
 import { numericTransformer } from '../common/numeric.transformer';
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
@@ -16,7 +17,7 @@ export enum PropertyStatus {
 }
 
 @Entity('properties')
-export class Property {
+export class Property extends OwnedRecord {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -29,10 +30,10 @@ export class Property {
   @Column()
   city: string;
 
-  @Column({ type: 'enum', enum: PropertyType, default: PropertyType.House })
+  @Column({ type: 'enum', enum: PropertyType, enumName: 'property_type', default: PropertyType.House })
   type: PropertyType;
 
-  @Column({ type: 'enum', enum: PropertyStatus, default: PropertyStatus.Available })
+  @Column({ type: 'enum', enum: PropertyStatus, enumName: 'property_status', default: PropertyStatus.Available })
   status: PropertyStatus;
 
   @Column({ type: 'numeric', precision: 14, scale: 2, transformer: numericTransformer })
@@ -50,9 +51,9 @@ export class Property {
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 }

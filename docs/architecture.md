@@ -119,7 +119,10 @@ Each module owns its entities and exposes a service; other modules call that ser
 - **API → storage:** the API never streams large files. It issues pre-signed upload URLs; the browser uploads directly; the API then records the object key. Downloads use short-lived signed GET URLs.
 - **Providers → API:** payment and Meta callbacks hit `/api/v1/webhooks/:provider`. Each webhook is verified, stored raw, and processed idempotently by a job.
 
-## Multi-tenancy (Planned)
+## Multi-tenancy (Partly built)
+
+**Built:** every company-owned table has `company_id`, the auth guard puts the user's company on the request, and every service filters by it and sets it on insert. Scopes inside a company (`own`, `team`, `branch`, `company`) are described in [user management](user-management.md#permissions-and-scopes). **Still planned:** the foreign key from `company_id` to `companies`, AsyncLocalStorage context, row-level security and super admin, as below.
+
 
 - One database, shared schema. Every company-owned table has a non-null `company_id` (UUID) with a foreign key to `companies` and an index.
 - **Request context:** after authentication, a guard puts `{ userId, companyId, role }` in request-scoped context (AsyncLocalStorage). Services read `companyId` from there, never from the request body.
@@ -129,7 +132,12 @@ Each module owns its entities and exposes a service; other modules call that ser
 - **Public pages** resolve the company from `:companySlug` and read only published data.
 - Unique constraints include `company_id` where the value is unique per company (for example unit `code` within a building, customer phone).
 
-## Authentication and authorization (Planned)
+## Authentication and authorization (Built for staff)
+
+Staff sign-in, roles and permissions are built. The details are in [user management](user-management.md). What differs from the plan below: sign-in is email and password only for now; refresh tokens live in `user_sessions`; and instead of a fixed role list checked with `@Roles()`, each company has editable roles that map permissions to a scope, checked with `@RequirePermission()`. Buyer sign-in, super admin, discount approval limits and rate limits are still planned.
+
+The original plan:
+
 
 - **Staff:** email or phone + password. Passwords hashed with argon2id. Login returns a short-lived access JWT (about 15 minutes) and sets a refresh token in an `httpOnly`, `Secure`, `SameSite=Lax` cookie. Refresh tokens are stored hashed in `refresh_tokens`, rotated on every use, and revoked on logout or reuse.
 - **Buyers:** depends on open question 1. If buyers sign in, the likely flow is phone number + one-time SMS code, since phone is the common identifier in Ethiopia.

@@ -1,3 +1,4 @@
+import { OwnedRecord } from '../modules/access/ownership';
 import {
   Column,
   CreateDateColumn,
@@ -19,7 +20,7 @@ export enum SaleStatus {
 }
 
 @Entity('equipment_sales')
-export class EquipmentSale {
+export class EquipmentSale extends OwnedRecord {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
@@ -35,29 +36,29 @@ export class EquipmentSale {
   @Column({ type: 'date' })
   saleDate: string;
 
-  @Column({ type: 'enum', enum: SaleStatus, default: SaleStatus.Pending })
+  @Column({ type: 'enum', enum: SaleStatus, enumName: 'equipment_sale_status', default: SaleStatus.Pending })
   status: SaleStatus;
 
   @Column({ type: 'uuid' })
   customerId: string;
 
   @ManyToOne(() => Customer, { onDelete: 'RESTRICT', eager: true })
-  @JoinColumn({ name: 'customerId' })
+  @JoinColumn({ name: 'customer_id' })
   customer: Customer;
 
   @Column({ type: 'uuid', nullable: true })
   propertyId: string | null;
 
   @ManyToOne(() => Property, { onDelete: 'SET NULL', nullable: true, eager: true })
-  @JoinColumn({ name: 'propertyId' })
+  @JoinColumn({ name: 'property_id' })
   property: Property | null;
 
   @Column({ type: 'text', nullable: true })
   notes: string | null;
 
-  @CreateDateColumn()
+  @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 
-  @UpdateDateColumn()
+  @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
 }

@@ -4,14 +4,15 @@
 
 | Part | Status |
 | --- | --- |
-| `/api/properties`, `/api/customers`, `/api/equipment-sales` CRUD | **Built** (no auth, no pagination) |
+| `/api/properties`, `/api/customers`, `/api/equipment-sales` CRUD | **Built** (token and permissions required, no pagination) |
+| `/api/auth`, `/api/me`, `/api/users`, `/api/roles`, `/api/branches`, `/api/teams`, `/api/company`, `/api/activity` | **Built**. Documented in [user management](user-management.md#api). |
 | Everything under `/api/v1` below | **Planned** |
 
 When the planned API lands, the starter routes are removed (see [data model](data-model.md#from-the-starter-to-the-planned-model)).
 
 ## Built endpoints (starter)
 
-Base URL: `http://localhost:3000/api`. JSON in and out. IDs are UUIDs; a malformed ID returns 400 from `ParseUUIDPipe`. Unknown body fields are stripped by `ValidationPipe({ whitelist: true })`.
+Base URL: `http://localhost:3000/api`. JSON in and out. Every route needs `Authorization: Bearer <accessToken>` and the matching permission (for example `customers.read`); lists return only the records in the caller's scope, and new records are owned by their creator. `POST /customers/:id/assign` and `POST /properties/:id/assign` with `{ userId }` hand a record to another agent. IDs are UUIDs; a malformed ID returns 400 from `ParseUUIDPipe`. Unknown body fields are stripped by `ValidationPipe({ whitelist: true })`.
 
 | Method | Path | Body | Returns |
 | --- | --- | --- | --- |

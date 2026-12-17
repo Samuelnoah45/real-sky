@@ -1,26 +1,35 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
+import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CustomersModule } from './customers/customers.module';
+import { dataSourceOptions } from './database/data-source';
 import { EquipmentSalesModule } from './equipment-sales/equipment-sales.module';
+import { AccessModule } from './modules/access/access.module';
+import { ActivityModule } from './modules/activity/activity.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { SessionsModule } from './modules/auth/sessions.module';
+import { CompaniesModule } from './modules/companies/companies.module';
+import { OrgModule } from './modules/org/org.module';
+import { RolesModule } from './modules/roles/roles.module';
+import { UsersModule } from './modules/users/users.module';
 import { PropertiesModule } from './properties/properties.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        type: 'postgres',
-        host: config.get('POSTGRES_HOST', 'localhost'),
-        port: Number(config.get('POSTGRES_PORT', 5432)),
-        username: config.get('POSTGRES_USER', 'realsky'),
-        password: config.get('POSTGRES_PASSWORD'),
-        database: config.get('POSTGRES_DB', 'realsky'),
-        autoLoadEntities: true,
-        synchronize: config.get('DB_SYNCHRONIZE') === 'true',
-      }),
+      useFactory: () => ({ ...dataSourceOptions(), entities: undefined, autoLoadEntities: true }),
     }),
+    // Users and access
+    ActivityModule,
+    SessionsModule,
+    AccessModule,
+    AuthModule,
+    CompaniesModule,
+    RolesModule,
+    OrgModule,
+    UsersModule,
+    // Sales records
     PropertiesModule,
     CustomersModule,
     EquipmentSalesModule,

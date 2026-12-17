@@ -2,7 +2,7 @@
 
 ## Starter entities (Built)
 
-These three tables exist on `main` today. They are created by TypeORM `synchronize` in development.
+These three tables exist on `main` today, created by the migration in `backend/src/database/migrations`. Columns are snake_case in the database (`full_name`, `sale_date`); the names below are the TypeScript property names. Since user management, each of them also has `company_id`, `owner_user_id`, `team_id` and `branch_id` (see [user management](user-management.md#who-owns-a-sales-record)), and customer `email` is unique per company.
 
 | Table | Fields | Notes |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ The product needs to track which unit on which floor of which building is free, 
 | `Property.status` | `Unit.status` (`available`, `reserved`, `sold`, `blocked`) | Status is derived from reservations and sales, and enforced in the database. `rented` waits on open question 3. |
 | `Customer.type` | Dropped in favour of roles on records | A customer becomes a buyer by having a sale. `seller`, `tenant`, `landlord` wait on open question 3. |
 | `EquipmentSale` | `Product`, `Order`, `OrderItem` | Catalog with stock and multi-line orders. **Open**: the shape depends on open question 2. |
-| No tenant column | `company_id` on every company-owned table | Multi-tenancy. |
+| No tenant column | `company_id` on every company-owned table | Multi-tenancy. **Built** for the starter tables. |
 
 The move happens with the first real migration (see [conventions](conventions.md#database-migrations)). The starter has no production data, so the old tables can be dropped rather than migrated.
 
@@ -35,6 +35,8 @@ Conventions for every table below (also listed in [conventions](conventions.md))
 - Table names plural snake_case; columns snake_case (TypeORM `SnakeNamingStrategy`).
 
 ### Tenancy and users
+
+**Built**, with more fields than planned here: `companies`, `branches`, `teams`, `roles`, `users`, `invitations`, `user_sessions` (in place of `RefreshToken`), `password_resets` and `activity_logs`. The full columns are in [user management](user-management.md#data-model). The table below is the original plan, kept for the fields not built yet (`logo_key`, `plan`, super admin users with no company).
 
 | Entity | Key fields | Relations | Phase |
 | --- | --- | --- | --- |

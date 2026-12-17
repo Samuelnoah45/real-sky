@@ -1,0 +1,147 @@
+import { allGrants, PermissionGrants, Scope } from '../access/permissions';
+
+const { Own, Team, Branch, Company } = Scope;
+
+export interface SystemRoleTemplate {
+  key: string;
+  name: string;
+  description: string;
+  // The owner role can't be edited or deleted, so a company can never lock itself out.
+  locked: boolean;
+  grants: PermissionGrants;
+}
+
+// Every new company gets a copy of these roles. Apart from Owner they can be edited,
+// and companies can add their own roles next to them.
+export const SYSTEM_ROLES: SystemRoleTemplate[] = [
+  {
+    key: 'owner',
+    name: 'Owner',
+    description: 'Full access to everything in the company. Cannot be changed.',
+    locked: true,
+    grants: allGrants(),
+  },
+  {
+    key: 'company_admin',
+    name: 'Company admin',
+    description: 'Runs the company account: users, roles, branches, teams and all records.',
+    locked: false,
+    grants: allGrants(),
+  },
+  {
+    key: 'branch_manager',
+    name: 'Branch manager',
+    description: 'Manages the staff, teams and records of one branch.',
+    locked: false,
+    grants: {
+      'users.read': Branch,
+      'users.invite': Branch,
+      'users.update': Branch,
+      'users.assign_role': Branch,
+      'users.suspend': Branch,
+      'users.reset_password': Branch,
+      'users.manage_sessions': Branch,
+      'users.transfer': Branch,
+      'roles.read': Company,
+      'branches.read': Company,
+      'teams.read': Branch,
+      'teams.manage': Branch,
+      'activity.read': Branch,
+      'customers.read': Branch,
+      'customers.create': Company,
+      'customers.update': Branch,
+      'customers.delete': Branch,
+      'customers.assign': Branch,
+      'properties.read': Company,
+      'properties.create': Company,
+      'properties.update': Branch,
+      'properties.delete': Branch,
+      'properties.assign': Branch,
+      'equipment_sales.read': Branch,
+      'equipment_sales.create': Company,
+      'equipment_sales.update': Branch,
+      'equipment_sales.delete': Branch,
+    },
+  },
+  {
+    key: 'sales_manager',
+    name: 'Sales manager',
+    description: 'Leads a sales team: coaches agents, assigns customers and listings, follows the team pipeline.',
+    locked: false,
+    grants: {
+      'users.read': Branch,
+      'users.invite': Team,
+      'users.update': Team,
+      'users.assign_role': Team,
+      'users.suspend': Team,
+      'users.reset_password': Team,
+      'users.manage_sessions': Team,
+      'users.transfer': Team,
+      'roles.read': Company,
+      'branches.read': Company,
+      'teams.read': Branch,
+      'activity.read': Team,
+      'customers.read': Team,
+      'customers.create': Company,
+      'customers.update': Team,
+      'customers.assign': Team,
+      'properties.read': Company,
+      'properties.create': Company,
+      'properties.update': Team,
+      'properties.assign': Team,
+      'equipment_sales.read': Team,
+      'equipment_sales.create': Company,
+      'equipment_sales.update': Team,
+    },
+  },
+  {
+    key: 'sales_agent',
+    name: 'Sales agent',
+    description: 'Works their own customers and listings and records their own sales.',
+    locked: false,
+    grants: {
+      'users.read': Team,
+      'branches.read': Company,
+      'teams.read': Team,
+      'activity.read': Own,
+      'customers.read': Own,
+      'customers.create': Company,
+      'customers.update': Own,
+      'properties.read': Company,
+      'properties.update': Own,
+      'equipment_sales.read': Own,
+      'equipment_sales.create': Company,
+      'equipment_sales.update': Own,
+    },
+  },
+  {
+    key: 'finance_officer',
+    name: 'Finance officer',
+    description: 'Sees every sale and customer to follow up payments. Cannot change ownership.',
+    locked: false,
+    grants: {
+      'users.read': Company,
+      'branches.read': Company,
+      'teams.read': Company,
+      'activity.read': Own,
+      'customers.read': Company,
+      'properties.read': Company,
+      'equipment_sales.read': Company,
+      'equipment_sales.update': Company,
+    },
+  },
+  {
+    key: 'front_desk',
+    name: 'Front desk',
+    description: 'Registers walk-in customers and answers questions about listings.',
+    locked: false,
+    grants: {
+      'users.read': Branch,
+      'branches.read': Company,
+      'teams.read': Branch,
+      'customers.read': Own,
+      'customers.create': Company,
+      'properties.read': Company,
+    },
+  },
+];

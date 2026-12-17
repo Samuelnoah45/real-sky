@@ -9,7 +9,10 @@ real-sky/
 ├── frontend/              Vue 3 SPA
 │   └── src/{views,stores,router,api}
 ├── backend/               NestJS API
-│   └── src/{properties,customers,equipment-sales,common}
+│   ├── src/{properties,customers,equipment-sales,common}
+│   ├── src/modules/{access,auth,users,roles,org,companies,activity}   user management
+│   ├── src/database/{data-source.ts,migrations/}
+│   └── test/              end-to-end tests
 ├── docs/                  This documentation
 ├── docker-compose.yml
 └── .env.example
@@ -75,14 +78,16 @@ The starter currently uses camelCase column names (TypeORM default). The planned
 
 ## Database migrations
 
-- `DB_SYNCHRONIZE` is for the starter only. From the first planned entity onward, every schema change is a TypeORM migration in `backend/src/database/migrations/`.
-- Generate: `npm run migration:generate -- src/database/migrations/<Name>`; run: `npm run migration:run`; revert: `npm run migration:revert` (scripts **Planned**).
+- Every schema change is a TypeORM migration in `backend/src/database/migrations/` (**Built**). Keep `DB_SYNCHRONIZE` off.
+- Generate: `npm run migration:generate -- src/database/migrations/<Name>`; run: `npm run migration:run`; revert: `npm run migration:revert` (scripts **Built**). The CLI reads `backend/.env`.
 - Review every generated migration by hand. Add RLS policies, partial unique indexes and check constraints by hand, since TypeORM doesn't generate them.
 - Migrations are forward-only in production. A revert is a new migration.
 - Destructive changes (drop column, rename) go in two releases: stop using it, then remove it.
 - Production deploys run migrations as a separate step before the new API version starts.
 
-## Testing (Planned)
+## Testing (Partly built)
+
+**Built:** Jest unit tests next to the code (`*.spec.ts`, `npm test`) and Jest + Supertest end-to-end tests against a real PostgreSQL database in `backend/test/` (`npm run test:e2e`, uses the `realsky_test` database, which it wipes). They cover the permission rules and the user management flows. The rest of this section is still planned.
 
 | Layer | Tool | What |
 | --- | --- | --- |

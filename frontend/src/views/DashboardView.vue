@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { onMounted } from 'vue';
 import { useCustomersStore, useEquipmentSalesStore, usePropertiesStore } from '@/stores';
+import { useAuthStore } from '@/stores/auth';
 
 const properties = usePropertiesStore();
 const customers = useCustomersStore();
 const sales = useEquipmentSalesStore();
+const auth = useAuthStore();
 
+// Counts cover only the records each person is allowed to see.
 onMounted(() => {
-  properties.fetchAll();
-  customers.fetchAll();
-  sales.fetchAll();
+  if (auth.can('properties.read')) properties.fetchAll();
+  if (auth.can('customers.read')) customers.fetchAll();
+  if (auth.can('equipment_sales.read')) sales.fetchAll();
 });
 </script>
 

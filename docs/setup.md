@@ -31,14 +31,18 @@ npm install
 npm run dev
 ```
 
-With `DB_SYNCHRONIZE=true` the backend creates the tables from the entities on start. This is for development only.
+Set `JWT_SECRET` in `backend/.env` to at least 32 random characters (`openssl rand -base64 48`); the API won't start without it. With `DB_MIGRATE_ON_START=true` (the default in `.env.example`) the API runs the migrations when it starts. To run them by hand: `npm run migration:run` in `backend/`.
+
+Then open http://localhost:5173, choose **Set up a company**, and you are signed in as its Owner. Invite the rest of the team from **People**. See [user management](user-management.md).
 
 Quick check:
 
 ```bash
 curl http://localhost:3000/api/properties
-# []
+# 401 {"code":"NOT_SIGNED_IN", ...}  every route except /auth needs a token now
 ```
+
+**If you ran the starter before user management:** its tables were created by `synchronize` with other column names. Reset the local database once with `docker compose down -v`, then start again.
 
 ### Useful commands
 
@@ -50,6 +54,11 @@ curl http://localhost:3000/api/properties
 | root | `docker compose exec db psql -U realsky -d realsky` | open a SQL shell |
 | backend | `npm run start:dev` | API with reload |
 | backend | `npm run build` | compile to `dist/` |
+| backend | `npm run migration:run` | apply pending migrations |
+| backend | `npm run migration:revert` | undo the last migration |
+| backend | `npm run migration:generate -- src/database/migrations/Name` | write a migration from entity changes |
+| backend | `npm test` | unit tests |
+| backend | `npm run test:e2e` | end-to-end tests (needs a `realsky_test` database) |
 | frontend | `npm run dev` | Vite dev server |
 | frontend | `npm run build` | type check and production build |
 | frontend | `npm run type-check` | `vue-tsc` only |
@@ -67,18 +76,24 @@ curl http://localhost:3000/api/properties
 | `POSTGRES_PORT` | compose, backend | `5432` | Database port |
 | `PORT` | backend | `3000` | API port |
 | `CORS_ORIGIN` | backend | `http://localhost:5173` | Allowed browser origin |
-| `DB_SYNCHRONIZE` | backend | unset (false) | `true` creates tables from entities. Never in production. |
+| `DB_SYNCHRONIZE` | backend | unset (false) | `true` creates tables from entities. Keep it off; use migrations. |
+| `DB_MIGRATE_ON_START` | backend | unset (false) | `true` runs pending migrations when the API starts |
+| `JWT_SECRET` | backend | none, required | Signs access tokens. At least 32 characters. |
+| `ACCESS_TOKEN_MINUTES` | backend | `15` | Access token lifetime |
+| `REFRESH_TOKEN_DAYS` | backend | `30` | Refresh token and session lifetime |
+| `COOKIE_SECURE` | backend | unset | `true` in production |
+| `APP_URL` | backend | `http://localhost:5173` | Frontend URL used in invitation and reset links |
+| `ALLOW_SIGNUP` | backend | `true` | `false` turns off company sign-up |
+| `EXPOSE_DEV_LINKS` | backend | unset | `true` returns forgot-password links in the response. Local only. |
+| `TRUST_PROXY` | backend | unset | `true` behind a reverse proxy |
+| `NODE_ENV` | backend | unset | `production` hides dev-only logging of reset links |
 | `VITE_API_URL` | frontend | `http://localhost:3000/api` | API base URL, read at build time |
 
 ### Planned
 
 | Variable | Description |
 | --- | --- |
-| `NODE_ENV` | `development`, `test`, `production` |
-| `APP_URL` | Public URL of the frontend, used in emails and payment return URLs |
 | `API_URL` | Public URL of the API, used for webhook callback URLs |
-| `JWT_ACCESS_SECRET`, `JWT_ACCESS_TTL` | Access token signing key and lifetime (for example `15m`) |
-| `JWT_REFRESH_SECRET`, `JWT_REFRESH_TTL` | Refresh token key and lifetime (for example `30d`) |
 | `REDIS_URL` | Redis for BullMQ, cache and rate limits |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET_PUBLIC`, `S3_BUCKET_PRIVATE`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Object storage. Use MinIO locally. |
 | `CDN_URL` | Optional CDN in front of public media |
