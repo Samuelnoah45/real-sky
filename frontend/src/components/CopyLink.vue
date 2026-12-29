@@ -2,7 +2,7 @@
 import { ref } from 'vue';
 
 // Shows a one-time link (invitation or password reset) for an admin to pass on,
-// since Real Sky doesn't send email or SMS yet.
+// since Real Estate Sky doesn't send email or SMS yet.
 const props = defineProps<{ label: string; url: string; expiresAt?: string }>();
 const copied = ref(false);
 

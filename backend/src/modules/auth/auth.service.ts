@@ -39,7 +39,7 @@ export class AuthService {
       throw new ForbiddenException({ code: 'SIGNUP_CLOSED', message: 'New company sign-up is closed' });
     }
     const email = dto.email.trim().toLowerCase();
-    if (await this.users.existsBy({ email })) throw new ConflictException({ code: 'EMAIL_TAKEN', message: 'Someone already uses this email in Real Sky' });
+    if (await this.users.existsBy({ email })) throw new ConflictException({ code: 'EMAIL_TAKEN', message: 'Someone already uses this email in Real Estate Sky' });
 
     const user = await this.dataSource.transaction(async (m) => {
       const companies = m.getRepository(Company);

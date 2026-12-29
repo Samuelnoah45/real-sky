@@ -52,7 +52,7 @@ const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' 
       <label class="inline">From <input v-model="filters.from" type="date" /></label>
       <label class="inline">To <input v-model="filters.to" type="date" /></label>
     </div>
-    <div class="card">
+    <div class="card flush">
       <p v-if="error" class="error">{{ error }}</p>
       <p v-else-if="!result?.data.length" class="muted">Nothing recorded for these filters.</p>
       <table v-else>

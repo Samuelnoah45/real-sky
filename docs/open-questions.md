@@ -4,7 +4,7 @@ These come from the product documentation. Each one changes part of the technica
 
 | # | Question | What it changes |
 | --- | --- | --- |
-| 1 | Who pays for Real Sky: the company only, or do buyers also sign in? | Whether the buyer portal and `buyer` role are in the MVP; auth flows for customers (phone OTP vs email); public vs signed-in document access. |
+| 1 | Who pays for Real Estate Sky: the company only, or do buyers also sign in? | Whether the buyer portal and `buyer` role are in the MVP; auth flows for customers (phone OTP vs email); public vs signed-in document access. |
 | 2 | Is "equipment" finishing materials and fixtures for buyers, or construction equipment the company rents or sells? | The Product/Order model. Finishing materials suggest a catalog sold as unit add-ons. Construction equipment suggests rentals with dates, deposits and availability. The starter's `EquipmentSale` stays as is until this is answered. |
 | 3 | Off-plan sales, rentals, or both? | Whether `Lease`, rent invoices and a tenant portal exist. The starter's `rented` status and `tenant`/`landlord` customer types come from this. |
 | 4 | How fancy should the visuals be in the MVP: simple colored floor maps, or 3D from day one? | The inventory endpoint payload, the floor plan editor and the media pipeline. [Visualization](visualization.md) proposes pre-rendered spins and SVG plans first, real-time 3D in phase 3. |
@@ -17,7 +17,7 @@ These come from the product documentation. Each one changes part of the technica
 | 11 | 360° tours: own viewer, or embed tours made elsewhere? | Media storage size and the tour viewer component. [Visualization](visualization.md) proposes Photo Sphere Viewer with external links allowed. |
 | 12 | Which messaging apps does the unified inbox cover first? | Which messaging adapters ship first. |
 | 13 | Is the AI assistant in the first paid version, or later? | Whether an LLM provider, prompt storage and usage metering are in early phases. |
-| 14 | Who makes the renders: each company's architect, or a Real Sky rendering service? | Onboarding cost, and whether ID-pass renders can be required for automatic unit mapping. |
+| 14 | Who makes the renders: each company's architect, or a Real Estate Sky rendering service? | Onboarding cost, and whether ID-pass renders can be required for automatic unit mapping. |
 
 ## Technical choices that are assumed, not confirmed
 

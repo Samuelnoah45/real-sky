@@ -41,7 +41,7 @@ Staff use the same views with more actions (reserve, block, change price). Every
 
 ### The key lesson
 
-The products that confirm how they render on phones (Vinode, Your Next Home) **pre-render** the heavy 3D and show images with a tappable overlay. Real-time engines (Unity, Unreal) are used for sales-office screens and premium suites. For Real Sky's buyers, mostly on mid-range Android phones on mobile data, pre-rendered views should be the default, with real-time 3D as an extra for devices that can handle it.
+The products that confirm how they render on phones (Vinode, Your Next Home) **pre-render** the heavy 3D and show images with a tappable overlay. Real-time engines (Unity, Unreal) are used for sales-office screens and premium suites. For Real Estate Sky's buyers, mostly on mid-range Android phones on mobile data, pre-rendered views should be the default, with real-time 3D as an extra for devices that can handle it.
 
 ## Who we're building for
 
@@ -76,7 +76,7 @@ Bundle sizes were not measured during research. Load every 3D and tour library w
 
 **How it's built.**
 
-- A 3D artist renders a turntable of N frames from the project's 3D model (Blender, 3ds Max, Lumion or similar). Start with 4 to 8 frames (one per side and corner) and add up to 72 or more later for a smooth turn. Your Next Home uses about 144 for a full smooth turn and starts with 3 to 4. Real Sky's data model handles any count.
+- A 3D artist renders a turntable of N frames from the project's 3D model (Blender, 3ds Max, Lumion or similar). Start with 4 to 8 frames (one per side and corner) and add up to 72 or more later for a smooth turn. Your Next Home uses about 144 for a full smooth turn and starts with 3 to 4. Real Estate Sky's data model handles any count.
 - For each frame, the artist (or the admin tool, see below) produces the outline of each building, floor or unit **in that frame's pixel space**. These are stored as SVG polygons.
 - The viewer shows `<img>` for the current frame and an `<svg viewBox="0 0 W H">` on top with one `<polygon>` per selectable thing, filled by status color with transparency.
 - Images are WebP or AVIF at 3 widths (for example 720, 1280, 1920 px), chosen with `srcset`. Neighboring frames preload; the rest load as the buyer turns.
@@ -197,7 +197,7 @@ gltf-transform optimize in.glb out.glb --compress meshopt --texture-compress ktx
 
 Rules and why:
 
-- **Budgets from Google's glTF guidelines for Scene Viewer:** about 10 MB per model (warning above 10 MB, error above 15 MB), at most 100k triangles with 30k to 50k ideal, textures at most 2048×2048, at most 10 materials. [Source](https://developers.google.com/ar/develop/java/scene-viewer) Real Sky applies these to each separately loaded model.
+- **Budgets from Google's glTF guidelines for Scene Viewer:** about 10 MB per model (warning above 10 MB, error above 15 MB), at most 100k triangles with 30k to 50k ideal, textures at most 2048×2048, at most 10 materials. [Source](https://developers.google.com/ar/develop/java/scene-viewer) Real Estate Sky applies these to each separately loaded model.
 - **Compressed textures matter more than file size:** on the GPU a texture costs width × height × 4 × 1.333 bytes, so one 4096² image takes about 90 MB of memory however small the file. KTX2/Basis cuts GPU memory and upload time by 4 to 8×. [Source](https://www.donmccurdy.com/2024/02/11/web-texture-formats/) KTX 2.0 is a Khronos standard whose textures transcode on the device to whatever the GPU supports. [Source](https://www.khronos.org/news/press/khronos-ktx-2-0-textures-enable-compact-visually-rich-gltf-3d-assets)
 - **Draco is not free:** model-viewer notes its decoder is over 100 KB, so it only pays off when it saves more than that. Meshopt has a smaller decoder. [Source](https://modelviewer.dev/examples/loading/)
 - **Hashed file names** so the CDN can cache everything for a year; a new upload gets a new name.
@@ -222,13 +222,13 @@ Three.js community guidance on mobile (draw calls, triangles, pixel ratio, baked
 
 **Choosing 2D or 3D on the device:**
 
-| detect-gpu tier | Meaning | Real Sky shows |
+| detect-gpu tier | Meaning | Real Estate Sky shows |
 | --- | --- | --- |
 | 0 | No WebGL, blocklisted GPU or under 15 fps | Pre-rendered spin and SVG plans only |
 | 1 | 15 fps or more | Pre-rendered spin and SVG plans; 360° tours |
 | 2 to 3 | 30 fps or more | Everything, with an "Explore in 3D" button |
 
-Tier definitions from the [detect-gpu README](https://cdn.jsdelivr.net/npm/@pmndrs/detect-gpu@6.0.15/README.md). Its benchmark data source stopped updating in December 2025, so newer phones may get a lower tier than they deserve; allow buyers to try 3D anyway. The tier-to-view mapping is Real Sky's own choice.
+Tier definitions from the [detect-gpu README](https://cdn.jsdelivr.net/npm/@pmndrs/detect-gpu@6.0.15/README.md). Its benchmark data source stopped updating in December 2025, so newer phones may get a lower tier than they deserve; allow buyers to try 3D anyway. The tier-to-view mapping is Real Estate Sky's own choice.
 
 **Test devices:** keep two or three mid-range Android phones (and Chrome DevTools throttling at "Slow 4G") in the release checklist for every visual feature.
 
@@ -280,5 +280,5 @@ Each phase ships on the pre-rendered path first; 3D never becomes a requirement 
 
 - **Visual depth in the MVP** (open question 4): this doc proposes pre-rendered spins and SVG plans first and real-time 3D in phase 3. Confirm or change.
 - **Own 360° viewer vs embedding tours made elsewhere** (open question 11): this doc proposes Photo Sphere Viewer as the own viewer, with external links allowed.
-- **Who makes the renders:** does each company bring renders from their architect, or does Real Sky offer a rendering service? This changes onboarding cost and whether ID passes can be required. **Open.**
+- **Who makes the renders:** does each company bring renders from their architect, or does Real Estate Sky offer a rendering service? This changes onboarding cost and whether ID passes can be required. **Open.**
 - **Map tiles provider** for MapLibre (self-hosted or a hosted tile service) and whether satellite imagery is needed. **Open.**

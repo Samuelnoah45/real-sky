@@ -97,7 +97,7 @@ const summary = (role: Role) => `${Object.keys(role.permissions).length} permiss
     <p v-if="error" class="error">{{ error }}</p>
     <p v-if="notice" class="success">{{ notice }}</p>
 
-    <div v-if="!editing" class="card">
+    <div v-if="!editing" class="card flush">
       <table>
         <thead><tr><th>Role</th><th>People</th><th>Permissions</th><th></th></tr></thead>
         <tbody>

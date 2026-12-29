@@ -1,6 +1,6 @@
-# Real Sky technical documentation
+# Real Estate Sky technical documentation
 
-Real Sky is a web platform for Ethiopian real estate companies to manage their projects, units, customers, sales, installment payments and add-on sales (equipment or materials).
+Real Estate Sky is a web platform for Ethiopian real estate companies to manage their projects, units, customers, sales, installment payments and add-on sales (equipment or materials).
 
 These docs describe how the system is built and how it is meant to grow. The product scope (roles, features, roadmap, competitor research) lives in the separate product documentation; these docs turn that scope into a technical plan.
 

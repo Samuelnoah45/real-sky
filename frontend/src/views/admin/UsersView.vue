@@ -127,7 +127,7 @@ async function sendInvite() {
       </select>
     </div>
 
-    <div class="card">
+    <div class="card flush">
       <p v-if="error" class="error">{{ error }}</p>
       <p v-else-if="loading && !result" class="muted">Loading…</p>
       <p v-else-if="!result?.data.length" class="muted">No one matches these filters.</p>

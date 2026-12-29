@@ -55,7 +55,7 @@ async function showMembers(team: Team) {
       <button v-if="auth.can('teams.manage', 'branch')" class="btn btn-primary" @click="open()">New team</button>
     </div>
     <p v-if="error && editing === undefined" class="error">{{ error }}</p>
-    <div class="card">
+    <div class="card flush">
       <p v-if="!org.teams.length" class="muted">No teams you can see yet.</p>
       <table v-else>
         <thead><tr><th>Team</th><th>Branch</th><th>Leader</th><th>Members</th><th>Monthly target</th><th></th></tr></thead>

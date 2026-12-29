@@ -156,7 +156,7 @@ export class UsersService {
   async invite(actor: AuthUser, dto: InviteUserDto) {
     const email = dto.email.trim().toLowerCase();
     if (await this.users.existsBy({ email })) {
-      throw new ConflictException({ code: 'EMAIL_TAKEN', message: 'Someone already uses this email in Real Sky' });
+      throw new ConflictException({ code: 'EMAIL_TAKEN', message: 'Someone already uses this email in Real Estate Sky' });
     }
     const role = await this.assignableRole(actor, dto.roleId);
     const placement = await this.resolvePlacement(actor, 'users.invite', {
