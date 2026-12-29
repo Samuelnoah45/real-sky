@@ -1,6 +1,6 @@
-# Real Sky
+# Real Estate Sky
 
-Real Sky is a management system for real estate businesses. Agencies use it to manage their **properties**, their **customers**, and the **equipment they sell**.
+Real Estate Sky is a management system for real estate businesses. Agencies use it to manage their **properties**, their **customers**, and the **equipment they sell**.
 
 ## Documentation
 

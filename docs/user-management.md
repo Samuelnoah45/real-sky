@@ -1,6 +1,6 @@
 # User management
 
-**Built.** How Real Sky manages the people who work in a real estate company's sales side: who they are, where they sit (branch, team, manager), what they may do (roles and permissions with a reach), and how their accounts live and end (invitations, sign-in, sessions, suspension, hand-over of records, audit log).
+**Built.** How Real Estate Sky manages the people who work in a real estate company's sales side: who they are, where they sit (branch, team, manager), what they may do (roles and permissions with a reach), and how their accounts live and end (invitations, sign-in, sessions, suspension, hand-over of records, audit log).
 
 Code: `backend/src/modules/{access,auth,users,roles,org,companies,activity}` and `frontend/src/views/{auth,admin}`.
 
@@ -33,7 +33,7 @@ Code: `backend/src/modules/{access,auth,users,roles,org,companies,activity}` and
 | **Permission** | One thing a user can do, such as `customers.update`. Fixed in code (see the catalogue below). |
 | **Scope** | How far a scoped permission reaches: `own`, `team`, `branch` or `company`. |
 
-A user belongs to one company. Their email is unique across Real Sky.
+A user belongs to one company. Their email is unique across Real Estate Sky.
 
 ## Permissions and scopes
 
@@ -190,7 +190,7 @@ Every status change other than to `active` ends all the person's sessions at onc
 ### Inviting
 
 1. An admin calls `POST /users/invite` with name, email, role and optionally branch, team, manager, job title, targets.
-2. Real Sky creates the user as `invited` and returns a one-time link: `APP_URL/accept-invite?token=…`. The link expires after the company's `inviteExpiryDays` (7 by default). Only a SHA-256 hash of the token is stored.
+2. Real Estate Sky creates the user as `invited` and returns a one-time link: `APP_URL/accept-invite?token=…`. The link expires after the company's `inviteExpiryDays` (7 by default). Only a SHA-256 hash of the token is stored.
 3. **There is no email or SMS sender yet**, so the admin screen shows the link with a Copy button and the admin sends it (Telegram, SMS, email). When a sender is added, the same link goes out automatically.
 4. The person opens the link, sees the company, role and team, sets a password, and is signed in.
 5. A new link (`POST /users/:id/invitation`) makes the old one stop working. Cancelling (`DELETE /users/:id/invitation`) removes the invited user.
@@ -406,8 +406,8 @@ These were decided to get a working module and are easy to change:
 
 - **Sign-in is by email and password.** Phone sign-in and SMS codes wait for an SMS provider ([open questions](open-questions.md)).
 - **Invitation and reset links are shown to the admin** until an email or SMS sender exists. Adding one means calling it where `inviteUrl` and `resetUrl` are created in `users.service.ts` and `auth.service.ts`.
-- **One company per user**, email unique across Real Sky. A person who works for two companies needs two emails for now.
+- **One company per user**, email unique across Real Estate Sky. A person who works for two companies needs two emails for now.
 - **Customers are private to their owner** for agents (see the matrix). Some agencies share leads across a branch; a company can change that in its own roles.
 - **Commission is one percentage per person.** Tiered or per-project commission belongs with the sales module.
-- **Super admin** (Real Sky staff across all companies) is not built. Companies are isolated by `company_id` in every query; PostgreSQL row-level security, described in [architecture](architecture.md#multi-tenancy-partly-built), is still planned as a backstop.
+- **Super admin** (Real Estate Sky staff across all companies) is not built. Companies are isolated by `company_id` in every query; PostgreSQL row-level security, described in [architecture](architecture.md#multi-tenancy-partly-built), is still planned as a backstop.
 - **Two-factor sign-in and rate limiting** (`@nestjs/throttler`) are not built yet. Lockout covers password guessing per account.

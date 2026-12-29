@@ -65,7 +65,7 @@ export class User {
   @Column()
   fullName: string;
 
-  // Stored lower-case. Unique across Real Sky because people sign in with it.
+  // Stored lower-case. Unique across Real Estate Sky because people sign in with it.
   @Column({ unique: true })
   email: string;
 

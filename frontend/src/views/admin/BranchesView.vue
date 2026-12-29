@@ -52,7 +52,7 @@ async function setActive(branch: Branch, isActive: boolean) {
       <button v-if="auth.can('branches.manage')" class="btn btn-primary" @click="open()">New branch</button>
     </div>
     <p v-if="error && editing === undefined" class="error">{{ error }}</p>
-    <div class="card">
+    <div class="card flush">
       <p v-if="!org.branches.length" class="muted">No branches yet.</p>
       <table v-else>
         <thead><tr><th>Branch</th><th>City</th><th>Manager</th><th>Staff</th><th></th></tr></thead>

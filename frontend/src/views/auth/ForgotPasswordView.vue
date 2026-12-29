@@ -26,7 +26,7 @@ async function submit() {
     <template v-if="sent">
       <p>If {{ email }} has an account, a reset link is on its way.</p>
       <p class="muted">
-        Real Sky can't send email yet, so for now an admin in your company can make a reset link for you from the Users page.
+        Real Estate Sky can't send email yet, so for now an admin in your company can make a reset link for you from the Users page.
       </p>
       <p v-if="devLink" class="muted">Development link: <a :href="devLink">reset password</a></p>
     </template>
