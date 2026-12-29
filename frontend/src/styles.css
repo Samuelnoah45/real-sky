@@ -37,6 +37,16 @@
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
   --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
 
+  /* Chart marks: soft steps of the brand green, a blue and an amber. Hex on purpose: these
+     were checked together for colour-blind separation on each mode's card surface, in the
+     order reserved, sold, available. In light mode they are too pale to read alone, so
+     every chart also prints its figures. */
+  --chart-1: #47b965;
+  --chart-reserved: #dfa94f;
+  --chart-sold: #6aabf1;
+  --chart-available: #47b965;
+  --chart-blocked: #d4d4d4;
+
   --sidebar-background: 0 0% 100%;
   --sidebar-accent: 210 20% 96%;
   --sidebar-glow-a: 136 58% 50% / 0.22;
@@ -68,6 +78,12 @@
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
   --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.5);
   --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0.6), 0 8px 10px -6px rgb(0 0 0 / 0.6);
+
+  --chart-1: #48a965;
+  --chart-reserved: #bd9148;
+  --chart-sold: #5b97dc;
+  --chart-available: #48a965;
+  --chart-blocked: #474747;
 
   --sidebar-background: 0 0% 8%;
   --sidebar-accent: 0 0% 13%;
@@ -577,7 +593,6 @@ th.num {
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
 }
 
 a.stat {
@@ -645,6 +660,180 @@ a.stat:hover {
 .rows .count {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Charts ---------- */
+
+/* Chart cards let hover text spill past their edge. */
+.card.chart-card {
+  overflow: visible;
+}
+
+.chart-note {
+  margin: 0 0 12px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.88rem;
+}
+
+.bar-list {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(60px, 1fr) max-content;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bar-list li {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 28px;
+  border-radius: var(--radius-sm);
+}
+
+.bar-label {
+  overflow: hidden;
+  font-size: 0.9rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bar-track {
+  display: block;
+  height: 12px;
+}
+
+.hbar {
+  display: block;
+  min-width: 2px;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--chart-1);
+  transition: filter 0.15s;
+}
+
+.bar-value {
+  font-size: 0.9rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.bar-list li:hover .hbar,
+.bar-list li:focus-visible .hbar,
+.seg:hover,
+.seg:focus-visible {
+  filter: brightness(1.15);
+}
+
+.split-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+.seg {
+  min-width: 4px;
+  border-radius: 999px;
+  transition: filter 0.15s;
+}
+
+.seg-reserved {
+  background: var(--chart-reserved);
+}
+
+.seg-sold {
+  background: var(--chart-sold);
+}
+
+.seg-available {
+  background: var(--chart-available);
+}
+
+.seg-blocked {
+  background: var(--chart-blocked);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0 0 14px;
+  padding: 0;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.85rem;
+  list-style: none;
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chart-legend .seg {
+  width: 10px;
+  height: 10px;
+  min-width: 0;
+  border-radius: 3px;
+}
+
+.site-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.site-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.site-row-head a {
+  color: hsl(var(--foreground));
+  font-weight: 600;
+}
+
+.site-row-figures {
+  margin-top: 6px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.85rem;
+}
+
+/* Hover and keyboard-focus text for chart marks. */
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  z-index: 30;
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+  background: hsl(var(--foreground));
+  box-shadow: var(--shadow-md);
+  color: hsl(var(--background));
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+
+.panels.wide {
+  grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
 }
 
 /* ---------- Forms and buttons ---------- */
@@ -1124,9 +1313,35 @@ tr.inactive td {
   border-bottom: none;
 }
 
-.items li.late {
-  padding-left: 12px;
-  border-left: 3px solid hsl(var(--destructive));
+/* Task lists stay quiet: the overdue time is the one thing in colour. Names, phone numbers
+   and the secondary actions are plain text until hovered. */
+.items a {
+  color: hsl(var(--foreground));
+}
+
+.items a[href^='tel:'] {
+  margin-left: 6px;
+  color: hsl(var(--muted-foreground));
+  font-weight: 400;
+}
+
+.items .btn-link,
+.items .btn-link.danger {
+  color: hsl(var(--muted-foreground));
+}
+
+.items .btn-link:hover {
+  background: hsl(var(--muted));
+  color: hsl(var(--foreground));
+}
+
+.items .btn-link.danger:hover {
+  background: hsl(var(--destructive) / 0.1);
+  color: hsl(var(--destructive-text));
+}
+
+.rows li > a {
+  color: hsl(var(--foreground));
 }
 
 .items li.closed {
