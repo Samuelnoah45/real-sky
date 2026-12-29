@@ -15,7 +15,7 @@ Everything in this doc is **Planned**. Today only the database runs in Docker, f
 | Service | Image | Notes |
 | --- | --- | --- |
 | `web` | Nginx serving the built frontend (`frontend/dist`) | SPA fallback to `index.html`; long cache for hashed assets |
-| `api` | Node 20 slim running `node dist/main` | stateless; scale horizontally |
+| `api` | Node 20 slim running `node dist/main` | needs a persistent private volume for receipts at `FILE_STORAGE_DIR`, shared by every copy of the API, until object storage is added; otherwise stateless |
 | `worker` | same image as `api`, started with the worker entrypoint | BullMQ jobs |
 | `db` | PostgreSQL 16 (managed service preferred) | daily backups, point-in-time recovery if available |
 | `redis` | Redis 7 (managed or container) | queues, cache, rate limits |
@@ -60,6 +60,7 @@ On merge to `main`:
 ## Backups and recovery
 
 - Daily full database backup, kept 30 days; WAL archiving for point-in-time recovery where the host supports it.
+- Daily backup of the receipts folder (`FILE_STORAGE_DIR`), kept as long as the database backups and stored just as privately. The database only holds the names of the files.
 - Object storage versioning on the private documents bucket.
 - A restore is tested on staging at least once a month. A backup that has never been restored doesn't count.
 

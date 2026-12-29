@@ -7,9 +7,10 @@
 | Company and staff | `companies`, `branches`, `teams`, `roles`, `users`, `invitations`, `user_sessions`, `password_resets`, `activity_logs` | [User management](user-management.md#data-model) |
 | Sites and homes | `sites`, `site_members`, `buildings`, `floors`, `unit_types`, `units` | [Sites](sites.md#the-structure) |
 | Customers and tracking | `customers`, `leads`, `customer_activities`, `follow_ups`, `visits` | below and [customer tracking](customer-tracking.md#data-model) |
+| Sales and payments | `payment_plans`, `reservations`, `sales`, `installments`, `payments`, `payment_receipts` | [Sales and payments](sales-and-payments.md#data-model) |
 | First version's listings | `properties` | below |
 
-That is 21 tables. Columns are snake_case in the database (`full_name`); the names below are the TypeScript property names. Customers, properties, leads, follow-ups and visits also have `company_id`, `owner_user_id`, `team_id` and `branch_id` (see [user management](user-management.md#who-owns-a-sales-record)).
+That is 27 tables. Columns are snake_case in the database (`full_name`); the names below are the TypeScript property names. Customers, properties, leads, follow-ups, visits, reservations, sales and payments also have `company_id`, `owner_user_id`, `team_id` and `branch_id` (see [user management](user-management.md#who-owns-a-sales-record)).
 
 | Table | Fields | Notes |
 | --- | --- | --- |
@@ -21,8 +22,8 @@ That is 21 tables. Columns are snake_case in the database (`full_name`); the nam
 | Starter | Now or planned | Status |
 | --- | --- | --- |
 | `Property` | `Site` → `Building` → `Floor` → `Unit`, plus `UnitType`. A villa belongs to the site directly. | **Built** next to `properties`. Whether to move the listings over and drop `properties` is **open** ([question 15](open-questions.md)). |
-| `Property.status` | `Unit.status` (`available`, `reserved`, `sold`, `blocked`) | **Built.** Follows the lead that holds the home; reservations and sales will take that over. |
-| `Customer.type` | A customer becomes a buyer by having a sale | **Planned.** `buyer` and `seller` stay until sales exist. |
+| `Property.status` | `Unit.status` (`available`, `reserved`, `sold`, `blocked`) | **Built.** Follows the lead that holds the home, which its reservation or sale moves. |
+| `Customer.type` | A customer becomes a buyer by having a sale | **Open.** Sales exist now; `buyer` and `seller` are still set by hand. |
 | `EquipmentSale` | Removed | **Built.** There are no equipment sales in the product. |
 | No tenant column | `company_id` on every company-owned table | **Built** |
 
@@ -68,18 +69,13 @@ Conventions for every table below (also listed in [conventions](conventions.md))
 
 ### Sales and money
 
-| Entity | Key fields | Relations | Phase |
-| --- | --- | --- | --- |
-| **Reservation** | `company_id`, `unit_id`, `customer_id`, `lead_id`, `agent_user_id`, `status` (`active`, `converted`, `expired`, `cancelled`), `expires_at`, `fee_amount`, `fee_payment_id`? | belongs to unit and customer | 1 |
-| **Sale** | `company_id`, `unit_id`, `customer_id`, `agent_user_id`, `reservation_id`?, `list_price`, `discount_amount`, `final_price`, `currency`, `payment_plan_template_id`, `status` (`draft`, `contract_signed`, `paying`, `completed`, `cancelled`), `signed_at`, `handed_over_at`, `discount_approved_by`? | has many installments and documents | 1 |
-| **PaymentPlanTemplate** | `company_id`, `site_id`, `name`, `stages` jsonb: list of `{ label, percent, trigger: 'on_signing' \| 'date' \| 'milestone', offset_days?, milestone? }` | belongs to site | 1 |
-| **Installment** | `company_id`, `sale_id`, `sequence`, `label`, `due_date`, `amount`, `paid_amount`, `status` (`upcoming`, `due`, `partially_paid`, `paid`, `overdue`) | belongs to sale; has many payments | 1 |
-| **Payment** | `company_id`, `installment_id`? (or `reservation_id`?), `customer_id`, `amount`, `currency`, `fx_rate_to_etb`?, `method` (`bank_transfer`, `cash`, `mobile_money`), `bank`?, `reference`, `paid_at`, `status` (`pending_confirmation`, `confirmed`, `rejected`, `reversed`), `rejected_reason`?, `reverses_payment_id`?, `uploaded_by`, `confirmed_by`? | tracked from a receipt the buyer brings; never deleted, reversals are new rows | 1 |
-| **PaymentReceipt** | `company_id`, `payment_id`, `storage_key`, `mime_type`, `size_bytes`, `sha256`, `uploaded_by`, `uploaded_at` | the photo or PDF of the receipt; private file; `sha256` finds the same file uploaded twice | 1 |
-| **PaymentIntent** | `company_id`, `provider`, `provider_ref` (unique per provider), `amount`, `currency`, `target_type`, `target_id`, `status` (`pending`, `succeeded`, `failed`, `expired`), `checkout_url`, `raw_last_event` jsonb | later, with online payment: becomes a Payment on success | later |
-| **WebhookEvent** | `provider`, `event_id` (unique per provider), `headers` jsonb, `body` jsonb, `received_at`, `processed_at`, `error` | later, with online payment: idempotency log | later |
+**Built** as `payment_plans`, `reservations`, `sales`, `installments`, `payments` and `payment_receipts`: see [sales and payments](sales-and-payments.md#data-model). What changed from the plan: every reservation and sale hangs on a lead; payments belong to a sale or reservation, not to one installment, because money goes to the installment due first; and there is no `draft` sale. Still planned:
 
-How a payment is tracked is in [architecture](architecture.md#payments-planned). Who checks a receipt, and what happens to a wrong one, are [open questions 16 and 17](open-questions.md).
+| Entity | Key fields | Phase |
+| --- | --- | --- |
+| **Payment**, more fields | `fx_rate_to_etb`, for payments in US dollars | later |
+| **PaymentIntent** | `company_id`, `provider`, `provider_ref` (unique per provider), `amount`, `currency`, `target_type`, `target_id`, `status` (`pending`, `succeeded`, `failed`, `expired`), `checkout_url`, `raw_last_event` jsonb | later, with online payment |
+| **WebhookEvent** | `provider`, `event_id` (unique per provider), `headers` jsonb, `body` jsonb, `received_at`, `processed_at`, `error` | later, with online payment |
 
 ### Documents and media
 
@@ -94,7 +90,7 @@ How a payment is tracked is in [architecture](architecture.md#payments-planned).
 
 Listed in the product documentation; fields will be designed when the phase starts: `Campaign`, `TrackingLink`, `AdSpend`, `MediaAlbum`, `Tour`, `PriceList`, `PriceRule`, `Allocation`, `Waitlist`, `Commission`, `RoutingRule`, `ActionPlan`, `Conversation`, `Message`, `HandoverTicket`.
 
-## ER diagram (built tables and Phase 1)
+## ER diagram
 
 ```mermaid
 erDiagram
@@ -117,25 +113,30 @@ erDiagram
   LEAD |o--o{ FOLLOW_UP : plans
   LEAD |o--o{ VISIT : books
 
-  SITE ||--o{ PAYMENT_PLAN_TEMPLATE : offers
+  SITE |o--o{ PAYMENT_PLAN : "offered at"
+  LEAD ||--o{ RESERVATION : makes
   UNIT ||--o{ RESERVATION : "held by"
-  CUSTOMER ||--o{ RESERVATION : makes
-  UNIT ||--o| SALE : "sold in"
-  CUSTOMER ||--o{ SALE : buys
-  PAYMENT_PLAN_TEMPLATE ||--o{ SALE : "used by"
+  LEAD ||--o{ SALE : "signed as"
+  UNIT ||--o{ SALE : "sold in"
+  PAYMENT_PLAN |o--o{ SALE : "used by"
   SALE ||--|{ INSTALLMENT : "scheduled as"
-  INSTALLMENT ||--o{ PAYMENT : "paid by"
+  SALE |o--o{ PAYMENT : "paid by"
+  RESERVATION |o--o{ PAYMENT : "paid by"
   PAYMENT ||--|{ PAYMENT_RECEIPT : "proved by"
   SALE ||--o{ DOCUMENT : has
   CUSTOMER ||--o{ DOCUMENT : has
 ```
 
-Everything from `PAYMENT_PLAN_TEMPLATE` down is planned. `company_id` is on every table except `COMPANY` itself and the join table `site_members`.
+`DOCUMENT` is planned; everything else is built. `company_id` is on every table except `COMPANY` itself and the join table `site_members`.
 
 ## Constraints and integrity rules
 
 Enforced in PostgreSQL, not only in application code. **Built:**
 
+- **One active reservation and one live sale per home, and per lead:** `UQ_reservations_active_unit`, `UQ_reservations_active_lead`, `UQ_sales_live_unit`, `UQ_sales_live_lead`.
+- **A receipt counts once:** `UQ_payments_reference` on company, bank and reference. The same file (`sha256`) is refused by the API under a lock.
+- **Money is never negative** except entries that undo a payment, and an installment is never paid more than its amount: check constraints.
+- **Installments add up:** the sales service only saves a schedule that equals `sales.final_price`, and tests check it.
 - **One buyer per home:** partial unique index `UQ_leads_home_holder` on `leads (unit_id)` for the stages from `reserved` on.
 - **Home codes unique per site**, building codes unique per site, site codes unique per company.
 - **A lost lead has a reason:** check constraint on `leads`.
@@ -143,13 +144,7 @@ Enforced in PostgreSQL, not only in application code. **Built:**
 
 **Planned:**
 
-- **One active reservation per unit:** partial unique index `ON reservations (unit_id) WHERE status = 'active'`.
-- **One live sale per unit:** partial unique index `ON sales (unit_id) WHERE status <> 'cancelled'`.
-- **Reserve and sell atomically:** the service locks the unit row (`SELECT … FOR UPDATE`), checks status, writes the reservation or sale and updates `units.status` in one transaction.
 - **Customer phone unique per company:** `UNIQUE (company_id, phone)`; today the API checks this; the index waits until old duplicates can be merged.
-- **A receipt counts once:** the same file (`sha256`) or the same bank and reference can't be used for two payments of a company.
-- **Payments are append-only:** no `DELETE` grant for the app role on `payments`; corrections are reversal rows with `reverses_payment_id`.
-- **Installments add up:** a check in the sales service (and a test) that the sum of installment amounts equals `sales.final_price`.
-- **Money is never negative** except reversal rows: `CHECK (amount > 0 OR reverses_payment_id IS NOT NULL)`.
+- **Payments are append-only:** no `DELETE` grant for the app role on `payments`. The API has no way to delete one already.
 - **Foreign keys:** `ON DELETE RESTRICT` by default for business records; `CASCADE` only for pure children (floors of a building).
 - **Soft delete** (`deleted_at`) for customers, sites and units, so history stays readable.

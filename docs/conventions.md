@@ -12,6 +12,7 @@ real-sky/
 │   ├── src/{properties,customers,common}
 │   ├── src/modules/{access,auth,users,roles,org,companies,activity}   user management
 │   ├── src/modules/{sites,leads}   sites and customer tracking
+│   ├── src/modules/{sales,files}   sales, payments and private files
 │   ├── src/database/{data-source.ts,migrations/}
 │   └── test/              end-to-end tests
 ├── docs/                  This documentation
@@ -54,9 +55,9 @@ frontend/src/
 
 | Thing | Convention | Example |
 | --- | --- | --- |
-| Database tables | plural snake_case | `payment_plan_templates` |
+| Database tables | plural snake_case | `payment_plans` |
 | Database columns | snake_case | `company_id`, `expires_at` |
-| Entities and classes | PascalCase singular | `PaymentPlanTemplate` |
+| Entities and classes | PascalCase singular | `PaymentPlan` |
 | API paths | plural kebab-case | `/payment-plans` |
 | API JSON fields | camelCase | `expiresAt` |
 | Vue components | PascalCase files | `BuildingMap.vue` |
@@ -72,7 +73,7 @@ frontend/src/
 - Never read `company_id` from the request; take it from the tenant context.
 - Money in the backend uses decimal strings or a decimal library, not JavaScript floats, for arithmetic.
 - Dates are stored and sent in Gregorian/UTC; calendar conversion happens only in the frontend `lib/date` module.
-- No secrets, tokens or real customer data in code, tests, fixtures or logs. Mask phone numbers and ID numbers in logs.
+- No secrets, tokens, receipts or real customer data in code, tests, fixtures or logs. Mask phone numbers and ID numbers in logs.
 - User-facing text always goes through i18n keys, with both `am` and `en` added together.
 
 ## Database migrations
@@ -86,7 +87,7 @@ frontend/src/
 
 ## Testing (Partly built)
 
-**Built:** Jest unit tests next to the code (`*.spec.ts`, `npm test`) and Jest + Supertest end-to-end tests against a real PostgreSQL database in `backend/test/` (`npm run test:e2e`, uses the `realsky_test` database, which it wipes). They cover the permission, pipeline, phone number and home code rules, and the user management, sites and customer tracking flows. The rest of this section is still planned.
+**Built:** Jest unit tests next to the code (`*.spec.ts`, `npm test`) and Jest + Supertest end-to-end tests against a real PostgreSQL database in `backend/test/` (`npm run test:e2e`, uses the `realsky_test` database, which it wipes). They cover the permission, pipeline, phone number, home code, payment schedule and file type rules, and the user management, sites, customer tracking, and sales and payments flows. The rest of this section is still planned.
 
 | Layer | Tool | What |
 | --- | --- | --- |
@@ -98,9 +99,9 @@ frontend/src/
 Must-have tests:
 
 - A user from company A can never read or change company B's records (one test per module).
-- Two parallel reservations for the same unit: one succeeds, one gets 409.
-- Installments always add up to the sale's final price.
-- The same receipt can't be counted as two payments.
+- Two parallel reservations for the same unit: one succeeds, one gets 409. (**Built**)
+- Installments always add up to the sale's final price. (**Built**)
+- The same receipt can't be counted as two payments. (**Built**)
 - Ethiopian calendar conversion round-trips for known dates, including Pagume.
 
 ## Git workflow

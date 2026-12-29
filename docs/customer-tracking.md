@@ -30,7 +30,7 @@ Code: `backend/src/modules/leads` and `frontend/src/{views/leads,components/trac
 | **Lead** | One thing that customer wants to buy, moving through the pipeline. It can point to a site, a building or one home. A customer can have several leads. |
 | **Salesperson** | The lead's owner: the person working it now. |
 | **Brought in by** | The salesperson who found the customer. It stays the same when the lead changes hands. |
-| **History** | Every call, message, meeting, note, stage change, hand-over, follow-up and visit, in order. Entries are never edited. |
+| **History** | Every call, message, meeting, note, stage change, hand-over, follow-up, visit, reservation, sale and payment, in order. Entries are never edited. |
 | **Follow-up** | Something a person has to do for a customer by a given time. |
 | **Visit** | A meeting at a site, at the office, at the customer's place or by video, with what the customer thought of it. |
 
@@ -43,13 +43,13 @@ stateDiagram-v2
   new --> contacted: first call or message that reaches them
   contacted --> site_visit: site visit booked or done
   site_visit --> reserved: a home is picked
-  reserved --> contract_signed
-  contract_signed --> paying
-  paying --> handed_over
+  reserved --> contract_signed: sale recorded
+  contract_signed --> paying: first payment confirmed
+  paying --> handed_over: home handed over
   handed_over --> [*]
 ```
 
-A lead can also move to `lost` from any stage, and back.
+A lead can also move to `lost` from any stage up to `reserved`, and back. Once it has a sale, cancelling the sale does that.
 
 - Real Estate Sky moves a lead forward by itself in two cases: an answered call, message or meeting takes `new` to `contacted`, and booking or recording a site visit takes `new` or `contacted` to `site_visit`. A missed call doesn't count as contact.
 - From `reserved` on, a lead needs a home (`HOME_REQUIRED`).
@@ -57,7 +57,7 @@ A lead can also move to `lost` from any stage, and back.
 - Moving backwards and reopening are allowed, because deals slip and people correct mistakes. Every move is kept in the history with who did it.
 - A signed contract counts as won in reports.
 
-These stages are set by hand for now. When reservations, sales and payments are built, they will move the lead.
+Moving a lead to `reserved` makes a [reservation](sales-and-payments.md#reservations) on the company's own terms. From `contract_signed` on, the [sale](sales-and-payments.md#how-a-deal-moves) moves the lead, and the stage can't be set by hand (`SALE_REQUIRED`, `LEAD_HAS_SALE`).
 
 ## One buyer per home
 
@@ -117,9 +117,9 @@ Phone numbers are stored as `+251911234567`, whichever way they are typed (`0911
 
 ## Handing work over
 
-- **Assigning a lead** moves its open follow-ups and booked visits, and the customer too unless the previous owner has another open lead with them.
+- **Assigning a lead** moves its open follow-ups, booked visits, reservation, and running sale with its payments, and the customer too unless the previous owner has another open lead with them.
 - **Assigning a customer** moves their open leads and plans.
-- **Transferring or deactivating a person** moves their customers, open leads and plans to someone else.
+- **Transferring or deactivating a person** moves their customers, open leads, plans, reservations and running sales to someone else. `soldById` on a sale never changes.
 - What already happened stays with the person who did it.
 
 ## Permissions
@@ -176,9 +176,9 @@ Lists are paged (`{ data, meta }`) and only return records in the caller's reach
 | GET | `/leads/:id` | `leads.read` | With its follow-ups and visits |
 | POST | `/leads` | `leads.create` | `customerId`, or `customer` with `fullName` and `phone`; place, needs, `ownerUserId` (needs `leads.assign`), `nextFollowUp` |
 | PATCH | `/leads/:id` | `leads.update` | |
-| PATCH | `/leads/:id/stage` | `leads.update` | `stage`, `unitId?`, `lostReason?`, `note?` |
+| PATCH | `/leads/:id/stage` | `leads.update` | `stage` up to `reserved`, or `lost`; `unitId?`, `lostReason?`, `note?` |
 | POST | `/leads/:id/assign` | `leads.assign` | `userId` |
-| DELETE | `/leads/:id` | `leads.delete` | Not while it holds a home (`LEAD_HOLDS_HOME`) |
+| DELETE | `/leads/:id` | `leads.delete` | Not while it holds a home (`LEAD_HOLDS_HOME`) or has a sale or payments (`LEAD_HAS_MONEY`) |
 | GET, POST | `/leads/:id/activities` | `leads.read`, `leads.update` | Log a note, call, SMS, Telegram, WhatsApp, email or meeting, with `nextFollowUp?` |
 | GET | `/reports/leads` | `leads.read` | `from`, `to`, `siteId`, `branchId`, `teamId`: funnel, salespeople, sites, sources, lost reasons, time to first contact |
 | GET | `/customers/:id/overview`, `/customers/:id/timeline` | `customers.read` | Leads, plans, visits and the full history |
@@ -222,4 +222,4 @@ Easy to change:
 - Only the Owner and Company admin add sites and homes. A company can give `sites.manage` to other roles.
 - A lead found by a salesperson starts as `contacted`.
 
-Not built yet: reminders by SMS, Telegram or email; importing leads from a file; merging two customers; sharing leads out automatically; and reservations, sales contracts, installments and payments.
+Not built yet: reminders by SMS, Telegram or email; importing leads from a file; merging two customers; and sharing leads out automatically.

@@ -53,7 +53,7 @@ Codes are filled in when homes are added in bulk and can be edited afterwards.
 
 ### Home status
 
-`available` and `blocked` (a show home, or a landowner's share) are set by hand. `reserved` and `sold` follow the lead that holds the home: see [one buyer per home](customer-tracking.md#one-buyer-per-home). While a lead holds a home, its status can't be changed on the site page and it can't be deleted.
+`available` and `blocked` (a show home, or a landowner's share) are set by hand. `reserved` and `sold` follow the lead that holds the home: see [one buyer per home](customer-tracking.md#one-buyer-per-home). While a lead holds a home, its status can't be changed on the site page and it can't be deleted. A home that was ever reserved or sold can't be deleted either (`UNIT_HAS_HISTORY`).
 
 ## Salespeople and sites
 

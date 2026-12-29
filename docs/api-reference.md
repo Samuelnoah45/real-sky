@@ -7,6 +7,7 @@
 | `/api/properties`, `/api/customers` CRUD | **Built** (token and permissions required, no pagination) |
 | `/api/leads`, `/api/follow-ups`, `/api/visits`, `/api/reports/leads`, `/api/customers/:id/overview`, `/api/customers/:id/timeline` | **Built**. Documented in [customer tracking](customer-tracking.md#api). |
 | `/api/sites`, `/api/buildings`, `/api/floors`, `/api/unit-types`, `/api/units` | **Built**. Documented in [sites](sites.md#api). |
+| `/api/payment-plans`, `/api/reservations`, `/api/sales`, `/api/installments`, `/api/milestones`, `/api/payments` | **Built**. Documented in [sales and payments](sales-and-payments.md#api). |
 | `/api/auth`, `/api/me`, `/api/users`, `/api/roles`, `/api/branches`, `/api/teams`, `/api/company`, `/api/activity` | **Built**. Documented in [user management](user-management.md#api). |
 | Everything under `/api/v1` below | **Planned** |
 
@@ -91,7 +92,7 @@ Roles: **SA** super admin, **CA** company admin, **AG** sales agent, **FI** fina
 | --- | --- | --- | --- |
 | GET, POST | `/companies` | SA | onboarding |
 | GET, PATCH | `/companies/:id` | SA | plan, status |
-| GET, PATCH | `/company/settings` | CA | logo, defaults, discount limits, reservation days |
+| GET, PATCH | `/company/settings` | CA | logo, defaults, discount limits (reservation time and fee are built in `/company`) |
 | GET, POST | `/users` | CA | invite staff |
 | GET, PATCH, DELETE | `/users/:id` | CA | delete deactivates |
 
@@ -113,36 +114,14 @@ Roles: **SA** super admin, **CA** company admin, **AG** sales agent, **FI** fina
 | POST | `/customers/:id/merge` | CA | merge a duplicate into this record |
 | POST | `/leads/import` | CA | CSV upload |
 
-### Reservations and sales
+### Sales and payments
+
+**Built:** see [sales and payments](sales-and-payments.md#api). Still planned:
 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
-| POST | `/units/:id/reservations` | AG, CA | 409 if the unit is not available; sets `expiresAt` from company settings |
-| GET | `/reservations` | staff | filter by status |
-| DELETE | `/reservations/:id` | AG (own), CA | cancels and frees the unit |
-| POST | `/reservations/:id/convert` | AG, CA | creates a sale |
-| POST | `/sales` | AG, CA | unit, customer, plan template, discount; above the role's discount limit returns `status: "pending_approval"` |
-| POST | `/sales/:id/approve-discount` | CA | |
-| GET | `/sales`, `/sales/:id` | staff | |
-| PATCH | `/sales/:id` | CA | status changes are audited |
-| GET | `/sales/:id/schedule` | staff, BU (own) | installments with paid and remaining amounts |
 | POST | `/sales/:id/contract` | AG, CA | generates a contract PDF from a template |
-
-### Payment plans and payments
-
-Payments are tracked from receipts the buyer brings in: see [architecture](architecture.md#payments-planned). There is no online payment for now.
-
-| Method | Path | Who | Notes |
-| --- | --- | --- | --- |
-| GET, POST | `/sites/:id/payment-plans` | CA | stage list must total 100% |
-| PATCH | `/payment-plans/:id` | CA | does not change existing sales |
-| POST | `/installments/:id/payments` | staff | `amount`, `paidAt`, `method`, `bank`, `reference` and at least one uploaded receipt; saved as `pending_confirmation`; 409 `RECEIPT_ALREADY_USED` |
-| POST | `/payments/:id/confirm` | **Open** (question 16) | the payment counts from here |
-| POST | `/payments/:id/reject` | **Open** (questions 16 and 17) | needs a reason |
-| POST | `/payments/:id/reverse` | FI, CA | creates a reversal row with a reason |
-| GET | `/payments` | FI, CA | filters: `status`, `method`, `bank`, `siteId`, date range |
-| GET | `/payments/:id/receipts` | staff, BU (own) | signed links to the uploaded receipts |
-| GET | `/customers/:id/statement` | staff, BU (own) | paid, waiting for a check, left and next due |
+| GET | `/customers/:id/statement` | staff, BU (own) | the buyer's account as a PDF |
 
 ### Media and documents
 

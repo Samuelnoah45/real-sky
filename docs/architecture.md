@@ -53,7 +53,8 @@ flowchart LR
 | Database | PostgreSQL 16 | **Built** (Docker Compose) |
 | Auth | JWT access token + rotating refresh token | **Built** |
 | Cache and queues | Redis + BullMQ | **Planned** |
-| File storage | S3-compatible (AWS S3, Cloudflare R2, MinIO) | **Planned** |
+| File storage | A private folder on the API's disk, for receipts | **Built** |
+| Object storage | S3-compatible (AWS S3, Cloudflare R2, MinIO) | **Planned** |
 | PDF generation | HTML templates rendered to PDF in a worker | **Planned** |
 | Containers | Docker, Docker Compose | **Built** for the database only |
 
@@ -62,10 +63,11 @@ flowchart LR
 **Built today**
 
 - One Vue 3 single-page app in `frontend/`, built with Vite.
-- `src/router/index.ts`: routes for the dashboard, leads, follow-ups, visits, customers, sites, properties, the lead report and the admin pages, each with the permission it needs.
+- `src/router/index.ts`: routes for the dashboard, leads, follow-ups, visits, customers, sites, properties, sales, payments, payment plans, the lead report and the admin pages, each with the permission it needs.
 - `src/api/client.ts`: a small `fetch` wrapper reading `VITE_API_URL`, with `get`, `post`, `patch`, `delete`.
 - `src/stores/resource.ts`: `defineResourceStore<T>()` builds a Pinia store with `items`, `loading`, `error`, `fetchAll`, `create`, `update`, `remove` for any REST resource.
 - `src/components/tracking`: the forms and lists shared by the lead, customer, visit and follow-up pages.
+- `src/components/sales`: the forms, tables and receipt viewer of the sales pages.
 - `src/lib/labels.ts` and `src/lib/format.ts`: the words shown for fixed values, and dates and money.
 - `src/api/types.ts`: TypeScript types that mirror the backend entities by hand.
 
@@ -84,7 +86,7 @@ flowchart LR
 
 - NestJS app in `backend/`. `main.ts` sets the global prefix `api`, CORS from `CORS_ORIGIN`, and a global `ValidationPipe` with `whitelist` and `transform`.
 - `AppModule` wires `ConfigModule` (global) and `TypeOrmModule.forRootAsync` reading `POSTGRES_*` variables, with `autoLoadEntities` and `synchronize` controlled by `DB_SYNCHRONIZE`.
-- Feature modules, each with entities, DTOs, services and controllers: `properties`, `customers`, `modules/sites`, `modules/leads`, and the user management modules.
+- Feature modules, each with entities, DTOs, services and controllers: `properties`, `customers`, `modules/sites`, `modules/leads`, `modules/sales`, `modules/files`, and the user management modules.
 - `common/numeric.transformer.ts` turns PostgreSQL `NUMERIC` strings into numbers.
 
 **Module map**
@@ -97,13 +99,13 @@ flowchart LR
 | `sites` | Sites, buildings, floors, home types, homes, inventory, salespeople per site | **Built** |
 | `customers` | Customer profiles, duplicate detection by phone | **Built** |
 | `leads` | Leads, stages, assignment, follow-ups, visits, customer history, lead report | **Built** (routing rules planned) |
-| `sales` | Reservations, sales, price changes and discount approvals | 1 |
-| `payments` | Payment plan templates, installments, payments tracked from uploaded receipts | 1 (online payment later) |
+| `sales` | Payment plans, reservations, sales, installments, and payments tracked from uploaded receipts | **Built** (online payment later) |
+| `files` | Private file storage and file type checks | **Built** (disk; object storage planned) |
 | `documents` | File metadata, contract templates, PDF generation | 2 |
 | `notifications` | SMS, email and Telegram reminders | 2 |
 | `media` | Media library, processing, tours | 1 (library), 3 (tours) |
 | `marketing` | Campaigns, tracked links, ad spend, Meta lead ads | 1 (links), 2 (Meta) |
-| `reports` | Inventory, sales, collections (the lead report is built in `leads`) | 1 |
+| `reports` | Inventory, sales, collections (the lead report is built in `leads`, totals for sales and payments in `sales`) | 1 |
 | `audit` | Activity log written by an interceptor | **Built** |
 | `public` | Unauthenticated listing pages and lead form | 2 |
 
@@ -114,7 +116,8 @@ Each module owns its entities and exposes a service; other modules call that ser
 - **Browser → API:** JSON over HTTPS. Today the base path is `/api`; the planned versioned path is `/api/v1`. See [API reference](api-reference.md).
 - **API → PostgreSQL:** TypeORM repositories. Work that must be all-or-nothing (reserve a home, hand a lead over, confirm a payment) runs in one transaction.
 - **API → Redis:** BullMQ queues for slow or scheduled work, plus short-lived caches (inventory payloads) and rate-limit counters.
-- **API → storage:** the API never streams large files. It issues pre-signed upload URLs; the browser uploads directly; the API then records the object key. Downloads use short-lived signed GET URLs.
+- **API → storage (receipts, Built):** receipts are small and private, so they go through the API: it checks the file, keeps it on its own disk, and hands it out only to people who may see the payment.
+- **API → storage (media, Planned):** the API never streams large files. It issues pre-signed upload URLs; the browser uploads directly; the API then records the object key. Downloads use short-lived signed GET URLs.
 - **Providers → API:** Meta callbacks (and payment callbacks, if online payment comes later) hit `/api/v1/webhooks/:provider`. Each webhook is verified, stored raw, and processed idempotently by a job.
 
 ## Multi-tenancy (Partly built)
@@ -143,21 +146,25 @@ The original plan:
 - **Record rules:** agents see their own leads by default; managers see all. Discounts above a role's limit need approval. These live in services, not only in the UI.
 - **Rate limits:** `@nestjs/throttler` on auth and public endpoints.
 
-## File and media storage (Planned)
+## File and media storage (Partly built)
+
+**Built:** uploaded receipts, kept in a private folder behind the `FileStorage` interface and opened only through the API. See [keeping receipts private](sales-and-payments.md#keeping-receipts-private). **Still planned:** everything below.
 
 - Object storage bucket per environment, private by default. Keys look like `companies/{companyId}/{kind}/{uuid}.{ext}`.
 - **Upload flow:** `POST /media/uploads` returns a pre-signed PUT URL and a pending record; the client uploads; `POST /media/:id/complete` confirms and enqueues processing.
 - **Processing job:** generate WebP sizes (thumb, medium, large), strip EXIF location, add the company watermark where the setting is on. Face and plate blurring and AI staging are later phases.
-- **Delivery:** published listing media can go through a CDN; private documents (IDs, contracts, receipts) are only ever served by signed URLs that expire in minutes.
+- **Delivery:** published listing media can go through a CDN; private documents (IDs, contracts) are only ever served by signed URLs that expire in minutes.
 - **Expiring share links** for media packs are a later phase: a token row with an expiry, resolved by a public endpoint.
 
 ## Background jobs (Planned)
+
+Until the worker exists, the API itself looks every 5 minutes for reservations whose time is up. Several API processes can do this at once: each reservation is locked and looked at again before it is ended.
 
 BullMQ on Redis, run by a separate worker process built from the same backend code.
 
 | Queue | Jobs |
 | --- | --- |
-| `reservations` | Expire reservations at `expires_at` and free the unit. |
+| `reservations` | Take over ending reservations at `expires_at` from the API. |
 | `reminders` | Daily scan for installments due soon or overdue; send SMS/Telegram/email. |
 | `documents` | Render contract PDFs. |
 | `media` | Resize, compress, watermark. |
@@ -166,43 +173,18 @@ BullMQ on Redis, run by a separate worker process built from the same backend co
 
 Jobs are idempotent and keyed by the record they act on, so a retry never double-sends or double-charges.
 
-## Payments (Planned)
+## Payments (Built)
 
-Online payment waits. For now, money moves outside Real Estate Sky, and the platform tracks it from the receipts buyers bring in.
-
-```mermaid
-sequenceDiagram
-  participant B as Buyer
-  participant S as Company staff
-  participant R as Real Estate Sky
-  B->>B: pays at the bank, by transfer or in cash
-  B->>S: brings or sends the receipt
-  S->>R: uploads the receipt with amount, date, bank and reference
-  R->>R: payment is "pending confirmation"
-  Note over S,R: someone checks the receipt (who: open question 16)
-  S->>R: confirms it
-  R->>R: installment and buyer's balance are updated
-```
+Online payment waits. Money moves outside Real Estate Sky, and the platform tracks it from the receipts buyers bring in. The whole flow, its rules and its API are in [sales and payments](sales-and-payments.md); in short:
 
 1. The buyer pays the company directly and brings the receipt.
-2. Someone at the company opens the buyer's sale, picks the installment and uploads a photo or PDF of the receipt, with the amount, payment date, bank and reference number.
-3. The payment is saved as `pending_confirmation`. It shows on the schedule, and doesn't count as paid yet.
-4. Once the receipt is checked, the payment becomes `confirmed`. In the same transaction the installment's `paid_amount` and status change, and the activity log records who did it.
-5. The buyer's statement shows what is paid, what is waiting for a check, what is left and what is due next.
-
-Rules:
-
-- A payment always has at least one receipt.
-- One receipt can't count twice. The same file, or the same bank and reference number, is refused.
-- A payment can cover part of an installment, or more than one: the extra goes to the next one due.
-- Payments are never deleted. A mistake found after confirming is reversed with a linked entry and a reason.
-- Receipts are private files, opened through links that expire in minutes ([file storage](#file-and-media-storage-planned)). So file storage has to be built before this.
-
-Not decided yet: who checks a receipt before it counts, and what happens to one that is wrong or unreadable ([open questions 16 and 17](open-questions.md)).
+2. The salesperson opens the buyer's sale or reservation and uploads a photo or PDF, with the amount, payment date, bank and reference number. The payment is `pending_confirmation` and doesn't count yet.
+3. Finance checks the receipt. Confirming it updates the installments, the buyer's balance and the lead in one transaction. A wrong one goes back to the salesperson with a reason.
+4. Payments are never deleted. A mistake found later is undone with a linked entry and a reason.
 
 ### Online payment, later
 
-When it is wanted, Telebirr and Chapa fit behind one interface: start a checkout, verify the provider's callback, and confirm the transaction with the provider before a `Payment` is created. Those payments need no uploaded receipt. Nothing in the receipt flow has to change for it.
+When it is wanted, Telebirr and Chapa fit behind one interface: start a checkout, verify the provider's callback, and confirm the transaction with the provider before a `Payment` is created. Those payments need no uploaded receipt, so the rule that every payment has one becomes a rule for the other methods. Nothing in the receipt flow has to change for it.
 
 ## Messaging (Planned)
 
@@ -222,7 +204,7 @@ A `notifications` module with channel adapters: SMS (a local Ethiopian gateway, 
 - HTTPS only; HSTS at the proxy.
 - Helmet headers, strict CORS allow-list from `CORS_ORIGIN`.
 - DTO validation on every input (already on via `ValidationPipe` with `whitelist`).
-- Audit log for price, discount, payment, reservation and status changes.
+- Audit log for price, discount, payment, reservation and status changes (**Built**).
 - Signed URLs for every private file.
 - Secrets only in environment variables or a secrets manager, never in the repo.
 - Daily backups with a tested restore (see [deployment](deployment.md)).

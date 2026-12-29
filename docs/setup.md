@@ -52,6 +52,8 @@ docker compose exec db pg_dump -U realsky realsky > before-sites.sql
 
 The second one adds sites and customer tracking, and rewrites Ethiopian phone numbers as `+251…`.
 
+**Sales and payments** come with one more migration, `SalesAndPayments`. It also runs when the API starts, with nothing to reset. It gives the built-in roles their new permissions (custom roles need them added by hand), sets every company to 7 days and no fee, and makes a reservation with no end date for each lead that is already at `reserved`. Leads already at `contract_signed` or later keep their stage; record their sale from the lead to start tracking payments. Uploaded receipts go to `backend/storage` unless `FILE_STORAGE_DIR` says otherwise. Reverting the migration deletes every reservation, sale and payment.
+
 ### Useful commands
 
 | Where | Command | What it does |
@@ -66,7 +68,7 @@ The second one adds sites and customer tracking, and rewrites Ethiopian phone nu
 | backend | `npm run migration:revert` | undo the last migration |
 | backend | `npm run migration:generate -- src/database/migrations/Name` | write a migration from entity changes |
 | backend | `npm test` | unit tests |
-| backend | `npm run test:e2e` | end-to-end tests (needs a `realsky_test` database). Add `-- customer` or `-- user` for one file. |
+| backend | `npm run test:e2e` | end-to-end tests (needs a `realsky_test` database). Add `-- customer`, `-- sales` or `-- user` for one file. |
 | frontend | `npm run dev` | Vite dev server |
 | frontend | `npm run build` | type check and production build |
 | frontend | `npm run type-check` | `vue-tsc` only |
@@ -94,6 +96,7 @@ The second one adds sites and customer tracking, and rewrites Ethiopian phone nu
 | `ALLOW_SIGNUP` | backend | `true` | `false` turns off company sign-up |
 | `EXPOSE_DEV_LINKS` | backend | unset | `true` returns forgot-password links in the response. Local only. |
 | `TRUST_PROXY` | backend | unset | `true` behind a reverse proxy |
+| `FILE_STORAGE_DIR` | backend | `./storage` | Private folder for uploaded receipts. Must be kept and backed up in production, and never served by a web server. |
 | `NODE_ENV` | backend | unset | `production` hides dev-only logging of reset links |
 | `VITE_API_URL` | frontend | `http://localhost:3000/api` | API base URL, read at build time |
 

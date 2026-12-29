@@ -1,6 +1,6 @@
 # Real Estate Sky
 
-Real Estate Sky is a management system for real estate businesses. Companies use it to manage their **sites and homes**, their **customers**, and the **salespeople** who bring those customers in.
+Real Estate Sky is a management system for real estate businesses. Companies use it to manage their **sites and homes**, their **customers**, the **salespeople** who bring those customers in, and the **sales and payments** that follow.
 
 ## Documentation
 
@@ -14,6 +14,7 @@ Technical docs are in [`docs/`](docs/README.md):
 - [User management (roles, permissions, teams, sign-in)](docs/user-management.md)
 - [Sites, buildings and homes](docs/sites.md)
 - [Customer tracking (leads, follow-ups, visits)](docs/customer-tracking.md)
+- [Sales and payments (reservations, payment plans, receipts)](docs/sales-and-payments.md)
 - [Conventions](docs/conventions.md)
 - [Deployment](docs/deployment.md)
 - [Open questions](docs/open-questions.md)
@@ -32,8 +33,8 @@ Technical docs are in [`docs/`](docs/README.md):
 real-sky/
 ├── frontend/          # Vue 3 single-page app
 │   └── src/
-│       ├── views/     # Customers, leads/, sites/, auth/ (sign-in) and admin/ (people, roles, branches, teams, activity)
-│       ├── components/ # Shared parts, tracking/ for leads, follow-ups and visits
+│       ├── views/     # Customers, leads/, sales/, sites/, auth/ (sign-in) and admin/ (people, roles, branches, teams, activity)
+│       ├── components/ # Shared parts, tracking/ for leads, follow-ups and visits, sales/ for sales and receipts
 │       ├── stores/    # Pinia stores
 │       ├── router/    # Vue Router
 │       └── api/       # Small fetch client for the backend
@@ -41,7 +42,7 @@ real-sky/
 │   └── src/
 │       ├── properties/
 │       ├── customers/
-│       ├── modules/   # access, auth, users, roles, org, companies, activity, sites, leads
+│       ├── modules/   # access, auth, users, roles, org, companies, activity, sites, leads, sales, files
 │       └── database/  # TypeORM data source and migrations
 ├── docker-compose.yml # PostgreSQL
 └── .env.example
@@ -54,6 +55,7 @@ User management (companies, branches, teams, users, roles, sessions, activity lo
 - **Site**: one apartment building or a compound. It holds buildings, floors, home types and homes, and the salespeople who sell there. See [docs/sites.md](docs/sites.md).
 - **Customer**: full name, email, phone, type (buyer, seller), notes.
 - **Lead**, **follow-up**, **visit** and the customer's **history**. See [docs/customer-tracking.md](docs/customer-tracking.md).
+- **Payment plan**, **reservation**, **sale**, **installment**, **payment** and its **receipt**. See [docs/sales-and-payments.md](docs/sales-and-payments.md).
 - **Property**: the flat listing from the first version: title, address, city, type, status (available, reserved, sold), price, bedrooms, bathrooms, area. Not linked to sites.
 
 ## Run it locally
@@ -80,7 +82,7 @@ npm install
 npm run dev
 ```
 
-Set `JWT_SECRET` in `backend/.env` to at least 32 random characters first. The API runs its migrations on start (`DB_MIGRATE_ON_START=true`). Open http://localhost:5173 and choose **Set up a company** to create the first Owner account.
+Set `JWT_SECRET` in `backend/.env` to at least 32 random characters first. Uploaded receipts are kept in `backend/storage` (`FILE_STORAGE_DIR`), which git ignores. The API runs its migrations on start (`DB_MIGRATE_ON_START=true`). Open http://localhost:5173 and choose **Set up a company** to create the first Owner account.
 
 ## API
 
@@ -93,11 +95,11 @@ All routes are under `/api` and need a sign-in token, except `/auth/*`. The user
 | Leads | `/leads`, `/leads/:id/stage`, `/leads/:id/assign`, `/leads/:id/activities`, `/reports/leads` ([all routes](docs/customer-tracking.md#api)) |
 | Follow-ups and visits | `/follow-ups`, `/visits` ([all routes](docs/customer-tracking.md#api)) |
 | Sites and homes | `/sites`, `/buildings/:id`, `/floors/:id`, `/unit-types/:id`, `/units` ([all routes](docs/sites.md#api)) |
+| Sales and payments | `/payment-plans`, `/reservations`, `/sales`, `/installments`, `/milestones`, `/payments` ([all routes](docs/sales-and-payments.md#api)) |
 
 ## Next steps
 
-- Reservations, sales and installment plans
-- Payments tracked from the receipts buyers bring in
+- Reminders to buyers before a payment is due and when it is late
 - Email and SMS sending for invitations and resets
 - Site photos and documents
 - CI

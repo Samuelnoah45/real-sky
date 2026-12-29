@@ -15,8 +15,9 @@ These come from the product documentation. Each one changes part of the technica
 | 13 | Is the AI assistant in the first paid version, or later? | Whether an LLM provider, prompt storage and usage metering are in early phases. |
 | 14 | Who makes the renders: each company's architect, or a Real Estate Sky rendering service? | Onboarding cost, and whether ID-pass renders can be required for automatic unit mapping. |
 | 15 | Should the listings on the old Properties page move into Sites, and the page go? | Whether `properties` and its page, routes and permissions are removed. Leads and visits already point to sites and homes. |
-| 16 | Who checks an uploaded receipt before the payment counts? | The permission and the step between "uploaded" and "confirmed" in [payments](architecture.md#payments-planned). |
-| 17 | What happens to a receipt that is wrong, unreadable or used twice? | Whether it is rejected with a reason, sent back to the salesperson or reversed, and what the buyer is told. |
+| 18 | Does the buyer get the reservation fee back when they cancel? | Whether a refund is recorded, and by whom. Today a cancelled deal keeps its payments on record and money given back is not tracked. |
+| 19 | Is there a penalty for paying late? | Whether installments grow after their due date, by how much, and who can waive it. |
+| 20 | Which SMS provider sends reminders to buyers? | The first adapter in [messaging](architecture.md#messaging-planned), and reminders before a payment is due or when it is late. |
 
 ## Answered
 
@@ -28,6 +29,10 @@ Answers from Samuel on December 29, 2026. The numbers are the ones the questions
 | 3 | Off-plan sales, rentals, or both? | Selling only. The `rented` status and the `tenant` and `landlord` customer types are removed. |
 | 5 | Which payment providers first? | Online payment waits. A buyer who has paid brings the receipt, the company uploads it, and payments are tracked from those receipts. |
 | 10 | Do developers work with outside brokers? | No. Every salesperson works for the real estate company. Each company has its own salespeople, grouped by branch and by site, and one person can sell at several sites. |
+| 16 | Who checks an uploaded receipt before the payment counts? | Finance. A payment counts once a finance officer has confirmed its receipt. |
+| 17 | What happens to a receipt that is wrong, unreadable or used twice? | Not confirmed by Samuel yet; built as a default. Finance sends a wrong one back to the salesperson with a reason. One that was already used is refused when it is uploaded. |
+
+Samuel also decided that every company builds its own payment plans. How it works is in [sales and payments](sales-and-payments.md).
 
 A site is either a single apartment building or a compound. How each is set up is in [sites](sites.md).
 
@@ -37,6 +42,6 @@ These were picked to keep the work moving. Change them here if they are wrong.
 
 - **ORM:** TypeORM (the starter uses it). The product doc listed Prisma as an alternative.
 - **UI kit:** not chosen yet (PrimeVue or Naive UI are the candidates).
-- **File storage:** S3-compatible object storage.
+- **File storage:** S3-compatible object storage. Receipts are on the API's own disk until then.
 - **Background jobs:** Redis + BullMQ.
 - **Tenancy:** one database, `company_id` on every company-owned row, plus PostgreSQL row-level security.

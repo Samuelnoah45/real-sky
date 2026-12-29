@@ -143,7 +143,7 @@ sequenceDiagram
   API->>Cache: read inventory:{projectId}
   Cache-->>API: payload + version
   API-->>Buyer: statuses (colors every view)
-  Agent->>API: POST /units/:id/reservations
+  Agent->>API: POST /reservations
   API->>DB: lock unit, insert reservation, set status
   API->>Cache: delete inventory:{projectId}, bump version
   API-->>Buyer: SSE "inventory.changed" {unitId, status, version}
