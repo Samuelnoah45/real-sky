@@ -9,7 +9,7 @@ import { CreatePropertyDto } from './dto/create-property.dto';
 import { UpdatePropertyDto } from './dto/update-property.dto';
 import { Property } from './property.entity';
 
-// A property's owner is the agent assigned to sell or let it.
+// A property's owner is the agent assigned to sell it.
 @Injectable()
 export class PropertiesService {
   constructor(

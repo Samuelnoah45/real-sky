@@ -1,44 +1,66 @@
 <script setup lang="ts">
-import { Building2, Contact, Package } from 'lucide-vue-next';
-import { computed, onMounted } from 'vue';
+import { Contact, Filter, House } from 'lucide-vue-next';
+import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import type { PropertyStatus } from '@/api/types';
-import { useCustomersStore, useEquipmentSalesStore, usePropertiesStore } from '@/stores';
+import { api, errorText } from '@/api/client';
+import type { FollowUp, LeadSummary, Page, PropertyStatus, Visit } from '@/api/types';
+import FollowUpList from '@/components/tracking/FollowUpList.vue';
+import VisitList from '@/components/tracking/VisitList.vue';
+import { ATTENTION } from '@/lib/labels';
+import { useCustomersStore, usePropertiesStore } from '@/stores';
 import { useAuthStore } from '@/stores/auth';
 
 const properties = usePropertiesStore();
 const customers = useCustomersStore();
-const sales = useEquipmentSalesStore();
 const auth = useAuthStore();
+const leads = ref<LeadSummary | null>(null);
+const followUps = ref<FollowUp[]>([]);
+const visits = ref<Visit[]>([]);
+const error = ref('');
 
 const can = {
   properties: auth.can('properties.read'),
   customers: auth.can('customers.read'),
-  sales: auth.can('equipment_sales.read'),
+  leads: auth.can('leads.read'),
+  followUps: auth.can('follow_ups.read'),
+  visits: auth.can('visits.read'),
 };
 
-// Counts cover only the records each person is allowed to see.
-onMounted(() => {
-  if (can.properties) properties.fetchAll();
-  if (can.customers) customers.fetchAll();
-  if (can.sales) sales.fetchAll();
-});
+// Counts cover only the records each person is allowed to see. Follow-ups and visits are
+// the signed-in person's own day.
+async function load() {
+  const mine = `ownerUserId=${auth.me?.id}&pageSize=10`;
+  const jobs: Promise<unknown>[] = [];
+  if (can.leads) jobs.push(api.get<LeadSummary>('/leads/summary').then((r) => (leads.value = r)));
+  if (can.followUps) {
+    jobs.push(
+      Promise.all(['overdue', 'today'].map((view) => api.get<Page<FollowUp>>(`/follow-ups?view=${view}&${mine}`))).then((pages) => {
+        // Something due earlier today is in both lists.
+        const all = pages.flatMap((p) => p.data);
+        followUps.value = all.filter((f, i) => all.findIndex((x) => x.id === f.id) === i);
+      }),
+    );
+  }
+  if (can.visits) jobs.push(api.get<Page<Visit>>(`/visits?view=today&${mine}`).then((r) => (visits.value = r.data)));
+  if (can.properties) jobs.push(properties.fetchAll());
+  if (can.customers) jobs.push(customers.fetchAll());
+  try {
+    await Promise.all(jobs);
+  } catch (e) {
+    error.value = errorText(e);
+  }
+}
+onMounted(load);
 
 const firstName = computed(() => auth.me?.fullName.split(/\s+/)[0] ?? '');
 const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
 
-const STATUSES: PropertyStatus[] = ['available', 'reserved', 'sold', 'rented'];
+const STATUSES: PropertyStatus[] = ['available', 'reserved', 'sold'];
 const byStatus = computed(() =>
   STATUSES.map((status) => ({ status, count: properties.items.filter((p) => p.status === status).length })),
 );
 const available = computed(() => byStatus.value[0]!.count);
 const buyers = computed(() => customers.items.filter((c) => c.type === 'buyer').length);
-const salesTotal = computed(() =>
-  sales.items.filter((s) => s.status !== 'cancelled').reduce((sum, s) => sum + s.quantity * Number(s.unitPrice), 0),
-);
-const recentSales = computed(() =>
-  [...sales.items].sort((a, b) => b.saleDate.localeCompare(a.saleDate)).slice(0, 5),
-);
 </script>
 
 <template>
@@ -49,26 +71,58 @@ const recentSales = computed(() =>
         <p class="muted">{{ today }} · {{ auth.me?.company.name }}</p>
       </div>
     </div>
+    <p v-if="error" class="error">{{ error }}</p>
 
     <div class="stats">
-      <RouterLink v-if="can.properties" to="/properties" class="card stat">
-        <div class="stat-top">Properties <Building2 class="icon" /></div>
-        <div class="stat-value">{{ properties.items.length.toLocaleString() }}</div>
-        <div class="stat-note">{{ available.toLocaleString() }} available</div>
+      <RouterLink v-if="leads" to="/leads" class="card stat">
+        <div class="stat-top">Open leads <Filter class="icon" /></div>
+        <div class="stat-value">{{ leads.open.toLocaleString() }}</div>
+        <div class="stat-note">{{ leads.stages.reserved.toLocaleString() }} reserved</div>
       </RouterLink>
       <RouterLink v-if="can.customers" to="/customers" class="card stat">
         <div class="stat-top">Customers <Contact class="icon" /></div>
         <div class="stat-value">{{ customers.items.length.toLocaleString() }}</div>
         <div class="stat-note">{{ buyers.toLocaleString() }} {{ buyers === 1 ? 'buyer' : 'buyers' }}</div>
       </RouterLink>
-      <RouterLink v-if="can.sales" to="/equipment-sales" class="card stat">
-        <div class="stat-top">Equipment sales <Package class="icon" /></div>
-        <div class="stat-value">{{ sales.items.length.toLocaleString() }}</div>
-        <div class="stat-note">{{ salesTotal.toLocaleString() }} ETB in all</div>
+      <RouterLink v-if="can.properties" to="/properties" class="card stat">
+        <div class="stat-top">Properties <House class="icon" /></div>
+        <div class="stat-value">{{ properties.items.length.toLocaleString() }}</div>
+        <div class="stat-note">{{ available.toLocaleString() }} available</div>
       </RouterLink>
     </div>
 
     <div class="panels">
+      <div v-if="can.followUps" class="card">
+        <div class="panel-head">
+          <h3>Your follow-ups today</h3>
+          <RouterLink to="/follow-ups">View all</RouterLink>
+        </div>
+        <p v-if="!followUps.length" class="muted">Nothing due.</p>
+        <FollowUpList :items="followUps" show-customer @changed="load" />
+      </div>
+
+      <div v-if="can.visits" class="card">
+        <div class="panel-head">
+          <h3>Your visits today</h3>
+          <RouterLink to="/visits">View all</RouterLink>
+        </div>
+        <p v-if="!visits.length" class="muted">No visits today.</p>
+        <VisitList :items="visits" show-customer @changed="load" />
+      </div>
+
+      <div v-if="leads" class="card">
+        <div class="panel-head">
+          <h3>Leads that need attention</h3>
+          <RouterLink to="/leads">View all</RouterLink>
+        </div>
+        <ul class="rows">
+          <li v-for="(label, a) in ATTENTION" :key="a">
+            <RouterLink :to="`/leads?attention=${a}`">{{ label }}</RouterLink>
+            <span class="count">{{ leads.attention[a].toLocaleString() }}</span>
+          </li>
+        </ul>
+      </div>
+
       <div v-if="can.properties" class="card">
         <div class="panel-head">
           <h3>Properties by status</h3>
@@ -78,23 +132,6 @@ const recentSales = computed(() =>
           <li v-for="s in byStatus" :key="s.status">
             <span class="badge" :class="`badge-${s.status}`">{{ s.status }}</span>
             <span class="count">{{ s.count.toLocaleString() }}</span>
-          </li>
-        </ul>
-      </div>
-
-      <div v-if="can.sales" class="card">
-        <div class="panel-head">
-          <h3>Recent equipment sales</h3>
-          <RouterLink to="/equipment-sales">View all</RouterLink>
-        </div>
-        <p v-if="!recentSales.length" class="muted">No equipment sales yet.</p>
-        <ul v-else class="rows">
-          <li v-for="s in recentSales" :key="s.id">
-            <span>
-              <span class="cell-title">{{ s.itemName }}</span>
-              <span class="muted small"> · {{ s.customer?.fullName ?? 'No customer' }}</span>
-            </span>
-            <span class="badge" :class="`badge-${s.status}`">{{ s.status }}</span>
           </li>
         </ul>
       </div>

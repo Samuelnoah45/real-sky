@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import {
   Building2,
+  CalendarCheck,
+  ChartColumn,
   Contact,
+  Filter,
   GitBranch,
   History,
+  House,
   LayoutDashboard,
+  ListTodo,
   LogOut,
   Menu,
   Moon,
-  Package,
   PanelLeftClose,
   PanelLeftOpen,
   ShieldCheck,
@@ -35,9 +39,13 @@ interface NavLink {
 
 const sales: NavLink[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/properties', label: 'Properties', icon: Building2, permission: 'properties.read' },
+  { to: '/leads', label: 'Leads', icon: Filter, permission: 'leads.read' },
+  { to: '/follow-ups', label: 'Follow-ups', icon: ListTodo, permission: 'follow_ups.read' },
+  { to: '/visits', label: 'Visits', icon: CalendarCheck, permission: 'visits.read' },
   { to: '/customers', label: 'Customers', icon: Contact, permission: 'customers.read' },
-  { to: '/equipment-sales', label: 'Equipment sales', icon: Package, permission: 'equipment_sales.read' },
+  { to: '/sites', label: 'Sites', icon: Building2, permission: 'sites.read' },
+  { to: '/properties', label: 'Properties', icon: House, permission: 'properties.read' },
+  { to: '/reports/leads', label: 'Lead report', icon: ChartColumn, permission: 'leads.read' },
 ];
 const people: NavLink[] = [
   { to: '/users', label: 'Users', icon: UserCog, permission: 'users.read' },
@@ -50,7 +58,7 @@ const people: NavLink[] = [
 const visible = (links: NavLink[]) => links.filter((l) => !l.permission || auth.can(l.permission));
 const peopleLinks = computed(() => visible(people));
 
-// A user's own page keeps "Users" highlighted.
+// One user, lead, customer or site keeps its section highlighted.
 const isActive = (to: string) => to !== '/' && route.path.startsWith(`${to}/`);
 
 const initials = computed(() =>
@@ -112,7 +120,7 @@ async function signOut() {
       </div>
       <p class="company" :title="auth.me.company.name">{{ auth.me.company.name }}</p>
       <nav aria-label="Main">
-        <RouterLink v-for="l in visible(sales)" :key="l.to" :to="l.to" :title="collapsed ? l.label : undefined">
+        <RouterLink v-for="l in visible(sales)" :key="l.to" :to="l.to" :class="{ active: isActive(l.to) }" :title="collapsed ? l.label : undefined">
           <component :is="l.icon" class="icon" /><span class="label">{{ l.label }}</span>
         </RouterLink>
         <template v-if="peopleLinks.length">

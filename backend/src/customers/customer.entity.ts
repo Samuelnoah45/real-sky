@@ -4,8 +4,6 @@ import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn, Update
 export enum CustomerType {
   Buyer = 'buyer',
   Seller = 'seller',
-  Tenant = 'tenant',
-  Landlord = 'landlord',
 }
 
 @Entity('customers')

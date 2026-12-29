@@ -110,7 +110,7 @@ export class StatusChangeDto {
 }
 
 export class DeactivateUserDto extends StatusChangeDto {
-  // Move this user's customers, properties and sales to someone else first.
+  // Move this user's customers, open leads and properties to someone else first.
   @IsOptional()
   @IsUUID()
   transferToUserId?: string;
@@ -128,9 +128,10 @@ export class TransferRecordsDto {
   @IsBoolean()
   properties?: boolean;
 
+  // Open leads, with their open follow-ups and booked visits.
   @IsOptional()
   @IsBoolean()
-  equipmentSales?: boolean;
+  leads?: boolean;
 }
 
 export const USER_SORTS = ['fullName', '-fullName', 'createdAt', '-createdAt', 'lastLoginAt', '-lastLoginAt', 'status', '-status'];

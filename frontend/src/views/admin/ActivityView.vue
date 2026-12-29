@@ -18,8 +18,11 @@ const TYPES = [
   { value: 'team', label: 'Teams' },
   { value: 'branch', label: 'Branches' },
   { value: 'customer', label: 'Customers' },
+  { value: 'lead', label: 'Leads' },
+  { value: 'site', label: 'Sites' },
+  { value: 'building', label: 'Buildings' },
+  { value: 'unit', label: 'Homes' },
   { value: 'property', label: 'Properties' },
-  { value: 'equipment_sale', label: 'Equipment sales' },
   { value: 'company', label: 'Company' },
 ];
 

@@ -12,6 +12,7 @@ import { hashToken, newToken } from '../auth/crypto';
 import { PasswordReset } from '../auth/password-reset.entity';
 import { TokensService } from '../auth/tokens.service';
 import { Company } from '../companies/company.entity';
+import { moveOpenWork } from '../leads/open-work';
 import { Branch } from '../org/branch.entity';
 import { Team } from '../org/team.entity';
 import { Role } from '../roles/role.entity';
@@ -37,7 +38,8 @@ const DETAIL_FIELDS: (keyof User)[] = [
   'commissionRate', 'monthlyTargetAmount', 'monthlyTargetUnits', 'language',
 ];
 // Tables whose records belong to a user (owner_user_id), with their team and branch.
-const OWNED_TABLES = { customers: 'customers', properties: 'properties', equipmentSales: 'equipment_sales' } as const;
+const LABELS: Record<string, string> = { customers: 'customers', properties: 'properties', leads: 'open leads', followUps: 'follow-ups', visits: 'booked visits' };
+const OWNED_TABLES = { customers: 'customers', properties: 'properties' } as const;
 
 @Injectable()
 export class UsersService {
@@ -128,10 +130,12 @@ export class UsersService {
       ? await this.invitations.findOne({ where: { userId: id, acceptedAt: IsNull(), revokedAt: IsNull() }, order: { createdAt: 'DESC' } })
       : null;
     const owned = await this.ownedCounts(id);
+    const sites = await this.dataSource.query('SELECT s.id, s.name FROM site_members m JOIN sites s ON s.id = m.site_id WHERE m.user_id = $1 ORDER BY s.name', [id]);
     const openSessions = (await this.tokens.listOpen(id)).length;
     return userView(user, {
       invitation: invitation ? { sentAt: invitation.createdAt, expiresAt: invitation.expiresAt, expired: invitation.expiresAt < new Date() } : null,
       owned,
+      sites,
       openSessions,
       directReports: await this.users.countBy({ managerId: id, status: Not(UserStatus.Deactivated) }),
     });
@@ -387,7 +391,7 @@ export class UsersService {
     const from = await this.findOne(actor, fromId, 'users.transfer');
     const to = await this.findOne(actor, dto.toUserId, 'users.transfer');
     if (to.status !== UserStatus.Active) throw new BadRequestException({ code: 'USER_NOT_ACTIVE', message: `${to.fullName} is not active` });
-    const all = dto.customers === undefined && dto.properties === undefined && dto.equipmentSales === undefined;
+    const all = dto.customers === undefined && dto.leads === undefined && dto.properties === undefined;
     const tables = (Object.keys(OWNED_TABLES) as (keyof typeof OWNED_TABLES)[]).filter((k) => all || dto[k]);
 
     return this.dataSource.transaction(async (m) => {
@@ -399,11 +403,13 @@ export class UsersService {
         );
         moved[key] = Array.isArray(result) ? (result[1] ?? 0) : 0;
       }
+      // Open leads go together with the follow-ups and visits planned for them.
+      if (all || dto.leads) Object.assign(moved, await moveOpenWork(m, actor.companyId, from.id, to));
       await this.activity.log(actor, {
         action: 'user.records_transferred',
         entityType: 'user',
         entityId: from.id,
-        summary: `Moved ${from.fullName}'s records to ${to.fullName}: ${tables.map((t) => `${moved[t]} ${t}`).join(', ')}`,
+        summary: `Moved ${from.fullName}'s records to ${to.fullName}: ${Object.entries(moved).map(([what, n]) => `${n} ${LABELS[what]}`).join(', ')}`,
         changes: { owner: { from: from.id, to: to.id } },
       }, m);
       return moved;
@@ -416,7 +422,13 @@ export class UsersService {
       const [row] = await this.dataSource.query(`SELECT COUNT(*)::int AS n FROM ${table} WHERE owner_user_id = $1`, [userId]);
       out[key] = row?.n ?? 0;
     }
-    return out;
+    const [open] = await this.dataSource.query(
+      `SELECT (SELECT COUNT(*) FROM leads WHERE owner_user_id = $1 AND closed_at IS NULL)::int AS leads,
+              (SELECT COUNT(*) FROM follow_ups WHERE owner_user_id = $1 AND status = 'open')::int AS "followUps",
+              (SELECT COUNT(*) FROM visits WHERE owner_user_id = $1 AND status = 'scheduled')::int AS visits`,
+      [userId],
+    );
+    return { ...out, ...open } as Record<string, number>;
   }
 
   // ---------- rules ----------

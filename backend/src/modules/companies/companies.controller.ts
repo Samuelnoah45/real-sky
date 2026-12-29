@@ -15,6 +15,7 @@ class CompanySettingsDto {
   @IsOptional() @IsInt() @Min(1) @Max(30) inviteExpiryDays?: number;
   @IsOptional() @IsInt() @Min(3) @Max(20) maxFailedLogins?: number;
   @IsOptional() @IsInt() @Min(1) @Max(1440) lockoutMinutes?: number;
+  @IsOptional() @IsInt() @Min(1) @Max(90) staleLeadDays?: number;
 }
 
 class UpdateCompanyDto {

@@ -160,12 +160,11 @@ async function endSession(sessionId?: string) {
 }
 
 // ---------- records ----------
-const transfer = reactive({ toUserId: '', customers: true, properties: true, equipmentSales: true });
+const transfer = reactive({ toUserId: '', customers: true, leads: true, properties: true });
 async function doTransfer() {
   await run(async () => {
-    const res = await api.post<{ transferred: Record<string, number> }>(`/users/${props.id}/transfer`, transfer);
-    const t = res.transferred;
-    notice.value = `Moved ${t.customers ?? 0} customers, ${t.properties ?? 0} properties and ${t.equipmentSales ?? 0} sales.`;
+    const t = await api.post<Record<string, number>>(`/users/${props.id}/transfer`, transfer);
+    notice.value = `Moved ${t.customers ?? 0} customers, ${t.leads ?? 0} open leads, ${t.followUps ?? 0} follow-ups, ${t.visits ?? 0} booked visits and ${t.properties ?? 0} properties.`;
   });
 }
 
@@ -202,14 +201,15 @@ function open(next: Tab) {
             {{ user.role?.name }} · {{ user.email }}
             <StatusBadge :status="user.status" :locked="!!user.lockedUntil" />
           </p>
+          <p v-if="user.sites.length" class="muted small">Sells at {{ user.sites.map((s) => s.name).join(', ') }}</p>
           <p v-if="user.statusReason" class="muted small">Reason: {{ user.statusReason }}</p>
         </div>
       </div>
 
       <div class="stats">
         <div class="card"><div class="muted">Customers</div><div class="stat-value">{{ user.owned.customers }}</div></div>
+        <div class="card"><div class="muted">Open leads</div><div class="stat-value">{{ user.owned.leads }}</div></div>
         <div class="card"><div class="muted">Properties</div><div class="stat-value">{{ user.owned.properties }}</div></div>
-        <div class="card"><div class="muted">Equipment sales</div><div class="stat-value">{{ user.owned.equipmentSales }}</div></div>
         <div class="card"><div class="muted">Direct reports</div><div class="stat-value">{{ user.directReports }}</div></div>
       </div>
 
@@ -357,8 +357,8 @@ function open(next: Tab) {
             </select>
           </label>
           <label class="check"><input v-model="transfer.customers" type="checkbox" /> Customers ({{ user.owned.customers }})</label>
+          <label class="check"><input v-model="transfer.leads" type="checkbox" /> Open leads ({{ user.owned.leads }}), with {{ user.owned.followUps }} follow-ups and {{ user.owned.visits }} booked visits</label>
           <label class="check"><input v-model="transfer.properties" type="checkbox" /> Properties ({{ user.owned.properties }})</label>
-          <label class="check"><input v-model="transfer.equipmentSales" type="checkbox" /> Equipment sales ({{ user.owned.equipmentSales }})</label>
           <div class="actions"><button class="btn btn-primary">Move records</button></div>
         </form>
         <p v-else class="muted">You don't have permission to move records.</p>

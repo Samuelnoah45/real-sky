@@ -13,7 +13,6 @@ export enum PropertyStatus {
   Available = 'available',
   Reserved = 'reserved',
   Sold = 'sold',
-  Rented = 'rented',
 }
 
 @Entity('properties')

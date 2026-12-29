@@ -30,7 +30,7 @@ export const PERMISSIONS: PermissionDefinition[] = [
   { key: 'users.suspend', group: 'Users', label: 'Suspend and deactivate', description: 'Suspend, reactivate or deactivate accounts.', scoped: true },
   { key: 'users.reset_password', group: 'Users', label: 'Reset passwords', description: 'Create a password reset link for a user.', scoped: true },
   { key: 'users.manage_sessions', group: 'Users', label: 'Manage sessions', description: "See and sign out other users' devices.", scoped: true },
-  { key: 'users.transfer', group: 'Users', label: 'Transfer records', description: "Move a user's customers, properties and sales to another user.", scoped: true },
+  { key: 'users.transfer', group: 'Users', label: 'Transfer records', description: "Move a user's customers, open leads and properties to another user.", scoped: true },
   { key: 'roles.read', group: 'Roles', label: 'View roles', description: 'See roles and the permission matrix.', scoped: false },
   { key: 'roles.manage', group: 'Roles', label: 'Manage roles', description: 'Create, edit and delete custom roles.', scoped: false },
   // Organisation
@@ -46,15 +46,24 @@ export const PERMISSIONS: PermissionDefinition[] = [
   { key: 'customers.update', group: 'Customers', label: 'Edit customers', description: 'Edit customer records.', scoped: true },
   { key: 'customers.delete', group: 'Customers', label: 'Delete customers', description: 'Delete customer records.', scoped: true },
   { key: 'customers.assign', group: 'Customers', label: 'Assign customers', description: 'Give customers to another agent.', scoped: true },
+  // Customer tracking
+  { key: 'leads.read', group: 'Leads', label: 'View leads', description: 'See leads, their history and the pipeline report.', scoped: true },
+  { key: 'leads.create', group: 'Leads', label: 'Add leads', description: 'Add leads, with a new or existing customer.', scoped: false },
+  { key: 'leads.update', group: 'Leads', label: 'Work leads', description: 'Edit leads, move them between stages and log calls and notes.', scoped: true },
+  { key: 'leads.assign', group: 'Leads', label: 'Assign leads', description: 'Give leads to a salesperson.', scoped: true },
+  { key: 'leads.delete', group: 'Leads', label: 'Delete leads', description: 'Delete leads added by mistake.', scoped: true },
+  { key: 'follow_ups.read', group: 'Leads', label: 'View follow-ups', description: 'See planned and finished follow-ups.', scoped: true },
+  { key: 'follow_ups.manage', group: 'Leads', label: 'Manage follow-ups', description: 'Plan, change and finish follow-ups.', scoped: true },
+  { key: 'visits.read', group: 'Leads', label: 'View visits', description: 'See planned and past visits.', scoped: true },
+  { key: 'visits.manage', group: 'Leads', label: 'Manage visits', description: 'Book, change and close visits.', scoped: true },
+  // Sites
+  { key: 'sites.read', group: 'Sites', label: 'View sites', description: 'See sites, buildings, homes and their prices.', scoped: false },
+  { key: 'sites.manage', group: 'Sites', label: 'Manage sites', description: 'Add and edit sites, buildings, home types and homes.', scoped: false },
   { key: 'properties.read', group: 'Properties', label: 'View properties', description: 'See property listings.', scoped: true },
   { key: 'properties.create', group: 'Properties', label: 'Add properties', description: 'Add property listings.', scoped: false },
   { key: 'properties.update', group: 'Properties', label: 'Edit properties', description: 'Edit listings, prices and status.', scoped: true },
   { key: 'properties.delete', group: 'Properties', label: 'Delete properties', description: 'Delete property listings.', scoped: true },
   { key: 'properties.assign', group: 'Properties', label: 'Assign properties', description: 'Give a listing to another agent.', scoped: true },
-  { key: 'equipment_sales.read', group: 'Equipment sales', label: 'View equipment sales', description: 'See equipment and add-on sales.', scoped: true },
-  { key: 'equipment_sales.create', group: 'Equipment sales', label: 'Record equipment sales', description: 'Record new equipment sales.', scoped: false },
-  { key: 'equipment_sales.update', group: 'Equipment sales', label: 'Edit equipment sales', description: 'Change equipment sales and their status.', scoped: true },
-  { key: 'equipment_sales.delete', group: 'Equipment sales', label: 'Delete equipment sales', description: 'Delete equipment sales.', scoped: true },
 ];
 
 export const PERMISSION_KEYS = PERMISSIONS.map((p) => p.key);

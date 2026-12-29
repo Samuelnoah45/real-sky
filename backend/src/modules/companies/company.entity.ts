@@ -13,6 +13,8 @@ export interface CompanySettings {
   inviteExpiryDays: number;
   maxFailedLogins: number;
   lockoutMinutes: number;
+  // Days without any activity before an open lead counts as quiet.
+  staleLeadDays: number;
 }
 
 export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
@@ -22,6 +24,7 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   inviteExpiryDays: 7,
   maxFailedLogins: 5,
   lockoutMinutes: 15,
+  staleLeadDays: 7,
 };
 
 @Entity('companies')

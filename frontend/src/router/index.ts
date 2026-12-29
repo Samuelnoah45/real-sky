@@ -2,7 +2,6 @@ import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import CustomersView from '@/views/CustomersView.vue';
 import DashboardView from '@/views/DashboardView.vue';
-import EquipmentSalesView from '@/views/EquipmentSalesView.vue';
 import PropertiesView from '@/views/PropertiesView.vue';
 
 declare module 'vue-router' {
@@ -26,7 +25,15 @@ const router = createRouter({
     { path: '/', name: 'dashboard', component: DashboardView },
     { path: '/properties', name: 'properties', component: PropertiesView, meta: { permission: 'properties.read' } },
     { path: '/customers', name: 'customers', component: CustomersView, meta: { permission: 'customers.read' } },
-    { path: '/equipment-sales', name: 'equipment-sales', component: EquipmentSalesView, meta: { permission: 'equipment_sales.read' } },
+
+    { path: '/customers/:id', name: 'customer', component: () => import('@/views/CustomerDetailView.vue'), meta: { permission: 'customers.read' }, props: true },
+    { path: '/leads', name: 'leads', component: () => import('@/views/leads/LeadsView.vue'), meta: { permission: 'leads.read' } },
+    { path: '/leads/:id', name: 'lead', component: () => import('@/views/leads/LeadDetailView.vue'), meta: { permission: 'leads.read' }, props: true },
+    { path: '/follow-ups', name: 'follow-ups', component: () => import('@/views/leads/FollowUpsView.vue'), meta: { permission: 'follow_ups.read' } },
+    { path: '/visits', name: 'visits', component: () => import('@/views/leads/VisitsView.vue'), meta: { permission: 'visits.read' } },
+    { path: '/reports/leads', name: 'lead-report', component: () => import('@/views/leads/LeadReportView.vue'), meta: { permission: 'leads.read' } },
+    { path: '/sites', name: 'sites', component: () => import('@/views/sites/SitesView.vue'), meta: { permission: 'sites.read' } },
+    { path: '/sites/:id', name: 'site', component: () => import('@/views/sites/SiteDetailView.vue'), meta: { permission: 'sites.read' }, props: true },
 
     { path: '/profile', name: 'profile', component: () => import('@/views/admin/ProfileView.vue') },
     { path: '/users', name: 'users', component: () => import('@/views/admin/UsersView.vue'), meta: { permission: 'users.read' } },
