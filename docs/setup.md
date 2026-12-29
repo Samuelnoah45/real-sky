@@ -44,6 +44,14 @@ curl http://localhost:3000/api/properties
 
 **If you ran the starter before user management:** its tables were created by `synchronize` with other column names. Reset the local database once with `docker compose down -v`, then start again.
 
+**If you have a local database from before December 29, 2026:** nothing to reset. The two new migrations run when the API starts. The first one **deletes the equipment sales table and its records**, changes properties marked `rented` to `reserved`, and turns `tenant` customers into buyers and `landlord` customers into sellers. To keep a copy first:
+
+```bash
+docker compose exec db pg_dump -U realsky realsky > before-sites.sql
+```
+
+The second one adds sites and customer tracking, and rewrites Ethiopian phone numbers as `+251…`.
+
 ### Useful commands
 
 | Where | Command | What it does |
@@ -58,7 +66,7 @@ curl http://localhost:3000/api/properties
 | backend | `npm run migration:revert` | undo the last migration |
 | backend | `npm run migration:generate -- src/database/migrations/Name` | write a migration from entity changes |
 | backend | `npm test` | unit tests |
-| backend | `npm run test:e2e` | end-to-end tests (needs a `realsky_test` database) |
+| backend | `npm run test:e2e` | end-to-end tests (needs a `realsky_test` database). Add `-- customer` or `-- user` for one file. |
 | frontend | `npm run dev` | Vite dev server |
 | frontend | `npm run build` | type check and production build |
 | frontend | `npm run type-check` | `vue-tsc` only |
@@ -100,8 +108,8 @@ curl http://localhost:3000/api/properties
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | Email |
 | `SMS_PROVIDER`, `SMS_API_KEY`, `SMS_SENDER_ID` | Local SMS gateway (provider not chosen) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` | Telegram notifications and bot |
-| `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET` | Chapa payments (**Open**: question 5) |
-| `TELEBIRR_APP_ID`, `TELEBIRR_APP_KEY`, `TELEBIRR_MERCHANT_CODE`, `TELEBIRR_PUBLIC_KEY`, `TELEBIRR_PRIVATE_KEY` | Telebirr payments (**Open**: question 5). Exact names depend on the provider's current API. |
+| `CHAPA_SECRET_KEY`, `CHAPA_WEBHOOK_SECRET` | Chapa payments (later: online payment waits) |
+| `TELEBIRR_APP_ID`, `TELEBIRR_APP_KEY`, `TELEBIRR_MERCHANT_CODE`, `TELEBIRR_PUBLIC_KEY`, `TELEBIRR_PRIVATE_KEY` | Telebirr payments (later: online payment waits). Exact names depend on the provider's current API. |
 | `META_APP_ID`, `META_APP_SECRET`, `META_VERIFY_TOKEN` | Meta lead ads (later phase) |
 | `FIELD_ENCRYPTION_KEY` | Key for encrypting ID numbers at rest |
 | `SENTRY_DSN` | Error tracking |
@@ -129,4 +137,4 @@ When Redis and object storage are added, `docker-compose.yml` gains:
 
 ## Seed data (Planned)
 
-`npm run seed` in `backend/` will create one demo company, an admin, an agent, a finance user, one project with two buildings, unit types, a few hundred units in mixed statuses, customers, leads and sales with installments, so every screen has something to show.
+`npm run seed` in `backend/` will create one demo company, an admin, an agent, a finance user, one compound with two blocks, home types, a few hundred homes in mixed statuses, customers, leads and sales with installments, so every screen has something to show.

@@ -1,28 +1,30 @@
 # Data model
 
-## Starter entities (Built)
+## What is built
 
-These three tables exist on `main` today, created by the migration in `backend/src/database/migrations`. Columns are snake_case in the database (`full_name`, `sale_date`); the names below are the TypeScript property names. Since user management, each of them also has `company_id`, `owner_user_id`, `team_id` and `branch_id` (see [user management](user-management.md#who-owns-a-sales-record)), and customer `email` is unique per company.
+| Area | Tables | Described in |
+| --- | --- | --- |
+| Company and staff | `companies`, `branches`, `teams`, `roles`, `users`, `invitations`, `user_sessions`, `password_resets`, `activity_logs` | [User management](user-management.md#data-model) |
+| Sites and homes | `sites`, `site_members`, `buildings`, `floors`, `unit_types`, `units` | [Sites](sites.md#the-structure) |
+| Customers and tracking | `customers`, `leads`, `customer_activities`, `follow_ups`, `visits` | below and [customer tracking](customer-tracking.md#data-model) |
+| First version's listings | `properties` | below |
+
+That is 21 tables. Columns are snake_case in the database (`full_name`); the names below are the TypeScript property names. Customers, properties, leads, follow-ups and visits also have `company_id`, `owner_user_id`, `team_id` and `branch_id` (see [user management](user-management.md#who-owns-a-sales-record)).
 
 | Table | Fields | Notes |
 | --- | --- | --- |
-| `properties` | `id` uuid, `title`, `address`, `city`, `type` enum (`house`, `apartment`, `land`, `commercial`), `status` enum (`available`, `reserved`, `sold`, `rented`), `price` numeric(14,2), `bedrooms` int?, `bathrooms` int?, `area` numeric(10,2)? (m²), `description` text?, `createdAt`, `updatedAt` | Flat listing. Replaced by the unit hierarchy below. |
-| `customers` | `id` uuid, `fullName`, `email` varchar? unique, `phone` varchar?, `type` enum (`buyer`, `seller`, `tenant`, `landlord`), `notes` text?, `createdAt`, `updatedAt` | Kept and extended. |
-| `equipment_sales` | `id` uuid, `itemName`, `quantity` int, `unitPrice` numeric(14,2), `saleDate` date, `status` enum (`pending`, `paid`, `delivered`, `cancelled`), `customerId` uuid → customers (RESTRICT), `propertyId` uuid? → properties (SET NULL), `notes` text?, `createdAt`, `updatedAt` | Kept until open question 2 decides the catalog model. |
+| `customers` | `id` uuid, `fullName`, `email` varchar? (unique per company), `phone` varchar? (stored as `+251…`), `type` enum (`buyer`, `seller`), `notes` text?, `createdAt`, `updatedAt` | A phone number is refused when another customer of the company already has it. |
+| `properties` | `id` uuid, `title`, `address`, `city`, `type` enum (`house`, `apartment`, `land`, `commercial`), `status` enum (`available`, `reserved`, `sold`), `price` numeric(14,2), `bedrooms` int?, `bathrooms` int?, `area` numeric(10,2)? (m²), `description` text?, `createdAt`, `updatedAt` | Flat listing from the first version. Not linked to sites, leads or visits. |
 
 ## From the starter to the planned model
 
-The product needs to track which unit on which floor of which building is free, reserved or sold, and to follow installments per sale. A flat `Property` can't do that. The planned changes:
-
-| Starter | Planned | Why |
+| Starter | Now or planned | Status |
 | --- | --- | --- |
-| `Property` | `Project` → `Building` → `Floor` → `Unit`, plus `UnitType` | Visual inventory and off-plan sales work per unit. A standalone house or plot becomes a project with one unit. |
-| `Property.status` | `Unit.status` (`available`, `reserved`, `sold`, `blocked`) | Status is derived from reservations and sales, and enforced in the database. `rented` waits on open question 3. |
-| `Customer.type` | Dropped in favour of roles on records | A customer becomes a buyer by having a sale. `seller`, `tenant`, `landlord` wait on open question 3. |
-| `EquipmentSale` | `Product`, `Order`, `OrderItem` | Catalog with stock and multi-line orders. **Open**: the shape depends on open question 2. |
-| No tenant column | `company_id` on every company-owned table | Multi-tenancy. **Built** for the starter tables. |
-
-The move happens with the first real migration (see [conventions](conventions.md#database-migrations)). The starter has no production data, so the old tables can be dropped rather than migrated.
+| `Property` | `Site` → `Building` → `Floor` → `Unit`, plus `UnitType`. A villa belongs to the site directly. | **Built** next to `properties`. Whether to move the listings over and drop `properties` is **open** ([question 15](open-questions.md)). |
+| `Property.status` | `Unit.status` (`available`, `reserved`, `sold`, `blocked`) | **Built.** Follows the lead that holds the home; reservations and sales will take that over. |
+| `Customer.type` | A customer becomes a buyer by having a sale | **Planned.** `buyer` and `seller` stay until sales exist. |
+| `EquipmentSale` | Removed | **Built.** There are no equipment sales in the product. |
+| No tenant column | `company_id` on every company-owned table | **Built** |
 
 ## Planned entities
 
@@ -47,80 +49,75 @@ Conventions for every table below (also listed in [conventions](conventions.md))
 
 ### Inventory
 
+**Built** as sites, buildings, floors, home types and homes: see [sites](sites.md). The plan called a site a "project"; it is the same thing. Still planned:
+
 | Entity | Key fields | Relations | Phase |
 | --- | --- | --- | --- |
-| **Project** | `company_id`, `name` (jsonb am/en), `slug`, `location_text`, `city`, `sub_city`, `lat`, `lng`, `status` (`planning`, `selling`, `under_construction`, `completed`), `expected_completion_date`, `is_published` | has many buildings, unit types, payment plan templates | 1 |
-| **Building** | `company_id`, `project_id`, `name`, `floors_count`, `sort_order` | belongs to project; has many floors | 1 |
-| **Floor** | `company_id`, `building_id`, `number` (int, negative for basements), `label`, `plan_media_id` | belongs to building; has many units | 1 |
-| **UnitType** | `company_id`, `project_id`, `name`, `kind` (`studio`, `apartment`, `shop`, `office`, `house`, `land`), `bedrooms`, `bathrooms`, `size_m2`, `description` (jsonb am/en), `tour_url` | belongs to project; has many units and media | 1 |
-| **Unit** | `company_id`, `floor_id`, `unit_type_id`, `code` (unique per building), `size_m2`, `view`, `finishing_level`, `list_price`, `currency`, `status` (`available`, `reserved`, `sold`, `blocked`), `plan_shape` jsonb (polygon or grid cell on the floor plan) | belongs to floor and unit type | 1 |
+| **Site**, more fields | `slug`, `lat`, `lng`, `is_published`, names in Amharic and English | for the public page and the map | 2 |
+| **Floor**, **Unit**, more fields | floor plan image, `view`, `finishing_level`, `plan_shape` jsonb (polygon or grid cell on the floor plan) | for the visual map | 1 |
 | **PriceChange** | `company_id`, `unit_id`, `old_price`, `new_price`, `reason`, `changed_by`, `approved_by` | belongs to unit | 1 |
 
 ### Customers and leads
 
-| Entity | Key fields | Relations | Phase |
-| --- | --- | --- | --- |
-| **Customer** | `company_id`, `full_name`, `phone` (E.164, `+251…`, unique per company), `email`, `id_number` (encrypted), `language`, `country`, `time_zone`, `preferred_currency`, `source`, `owner_user_id`, `notes` | has many leads, reservations, sales, orders, documents | 1 |
-| **Lead** | `company_id`, `customer_id`, `project_id`?, `unit_type_id`?, `unit_id`?, `stage` (`new`, `contacted`, `site_visit`, `reserved`, `contract_signed`, `paying`, `handed_over`, `lost`), `source` (`phone`, `telegram`, `walk_in`, `website`, `referral`, `agent`, `facebook`, …), `tracking_link_id`?, `assigned_user_id`, `budget`, `lost_reason`, `first_contacted_at` | belongs to customer | 1 |
-| **LeadActivity** | `company_id`, `lead_id`, `user_id`, `type` (`note`, `call`, `sms`, `visit`, `stage_change`), `body`, `due_at`, `done_at` | belongs to lead; covers notes, call logs and follow-up reminders | 1 |
+**Built** as `customers`, `leads`, `customer_activities`, `follow_ups` and `visits`: see [customer tracking](customer-tracking.md). The plan had one `LeadActivity` table for notes and reminders. It became three, because a follow-up and a visit each have their own times, states and results. Still planned:
+
+| Entity | Key fields | Phase |
+| --- | --- | --- |
+| **Customer**, more fields | `id_number` (encrypted), `language`, `country`, `time_zone`, `preferred_currency` | 1 |
+| **Lead**, more fields | `tracking_link_id` | 1 |
 
 ### Sales and money
 
 | Entity | Key fields | Relations | Phase |
 | --- | --- | --- | --- |
-| **Reservation** | `company_id`, `unit_id`, `customer_id`, `agent_user_id`, `status` (`active`, `converted`, `expired`, `cancelled`), `expires_at`, `fee_amount`, `fee_payment_id`? | belongs to unit and customer | 1 |
+| **Reservation** | `company_id`, `unit_id`, `customer_id`, `lead_id`, `agent_user_id`, `status` (`active`, `converted`, `expired`, `cancelled`), `expires_at`, `fee_amount`, `fee_payment_id`? | belongs to unit and customer | 1 |
 | **Sale** | `company_id`, `unit_id`, `customer_id`, `agent_user_id`, `reservation_id`?, `list_price`, `discount_amount`, `final_price`, `currency`, `payment_plan_template_id`, `status` (`draft`, `contract_signed`, `paying`, `completed`, `cancelled`), `signed_at`, `handed_over_at`, `discount_approved_by`? | has many installments and documents | 1 |
-| **PaymentPlanTemplate** | `company_id`, `project_id`, `name`, `stages` jsonb: list of `{ label, percent, trigger: 'on_signing' \| 'date' \| 'milestone', offset_days?, milestone? }` | belongs to project | 1 |
+| **PaymentPlanTemplate** | `company_id`, `site_id`, `name`, `stages` jsonb: list of `{ label, percent, trigger: 'on_signing' \| 'date' \| 'milestone', offset_days?, milestone? }` | belongs to site | 1 |
 | **Installment** | `company_id`, `sale_id`, `sequence`, `label`, `due_date`, `amount`, `paid_amount`, `status` (`upcoming`, `due`, `partially_paid`, `paid`, `overdue`) | belongs to sale; has many payments | 1 |
-| **Payment** | `company_id`, `installment_id`? (or `order_id`? or `reservation_id`?), `customer_id`, `amount`, `currency`, `fx_rate_to_etb`?, `method` (`bank_transfer`, `cash`, `telebirr`, `chapa`), `reference`, `receipt_media_id`, `status` (`pending_confirmation`, `confirmed`, `reversed`), `reverses_payment_id`?, `recorded_by`, `confirmed_by`, `paid_at` | never deleted; reversals are new rows | 1 |
-| **PaymentIntent** | `company_id`, `provider`, `provider_ref` (unique per provider), `amount`, `currency`, `target_type`, `target_id`, `status` (`pending`, `succeeded`, `failed`, `expired`), `checkout_url`, `raw_last_event` jsonb | becomes a Payment on success | 2 |
-| **WebhookEvent** | `provider`, `event_id` (unique per provider), `headers` jsonb, `body` jsonb, `received_at`, `processed_at`, `error` | idempotency log | 2 |
+| **Payment** | `company_id`, `installment_id`? (or `reservation_id`?), `customer_id`, `amount`, `currency`, `fx_rate_to_etb`?, `method` (`bank_transfer`, `cash`, `mobile_money`), `bank`?, `reference`, `paid_at`, `status` (`pending_confirmation`, `confirmed`, `rejected`, `reversed`), `rejected_reason`?, `reverses_payment_id`?, `uploaded_by`, `confirmed_by`? | tracked from a receipt the buyer brings; never deleted, reversals are new rows | 1 |
+| **PaymentReceipt** | `company_id`, `payment_id`, `storage_key`, `mime_type`, `size_bytes`, `sha256`, `uploaded_by`, `uploaded_at` | the photo or PDF of the receipt; private file; `sha256` finds the same file uploaded twice | 1 |
+| **PaymentIntent** | `company_id`, `provider`, `provider_ref` (unique per provider), `amount`, `currency`, `target_type`, `target_id`, `status` (`pending`, `succeeded`, `failed`, `expired`), `checkout_url`, `raw_last_event` jsonb | later, with online payment: becomes a Payment on success | later |
+| **WebhookEvent** | `provider`, `event_id` (unique per provider), `headers` jsonb, `body` jsonb, `received_at`, `processed_at`, `error` | later, with online payment: idempotency log | later |
 
-### Catalog (Open: question 2)
-
-The fields below assume finishing materials and fixtures sold to buyers. If "equipment" means construction equipment for rent, these change to rental items with availability, rental periods and deposits.
-
-| Entity | Key fields | Relations | Phase |
-| --- | --- | --- | --- |
-| **Product** | `company_id`, `name`, `sku` (unique per company), `category`, `price`, `currency`, `stock_qty`, `is_active` | has many order items | 3 |
-| **Order** | `company_id`, `customer_id`, `sale_id`? (add-on to a unit), `status` (`draft`, `confirmed`, `paid`, `delivered`, `cancelled`), `total`, `currency` | has many order items and payments | 3 |
-| **OrderItem** | `company_id`, `order_id`, `product_id`, `quantity`, `unit_price`, `line_total` | belongs to order and product | 3 |
+How a payment is tracked is in [architecture](architecture.md#payments-planned). Who checks a receipt, and what happens to a wrong one, are [open questions 16 and 17](open-questions.md).
 
 ### Documents and media
 
 | Entity | Key fields | Relations | Phase |
 | --- | --- | --- | --- |
-| **MediaAsset** | `company_id`, `storage_key`, `mime_type`, `size_bytes`, `width`, `height`, `kind` (`photo`, `video`, `floor_plan`, `render`, `brochure`, `tour_360`), `variants` jsonb (WebP sizes), `owner_type` (`project`, `building`, `unit_type`, `unit`), `owner_id`, `status` (`uploading`, `processing`, `ready`, `failed`), `is_published`, `tags` text[] | polymorphic owner | 1 |
-| **Document** | `company_id`, `type` (`id_copy`, `contract`, `receipt`, `other`), `storage_key`, `related_type` (`customer`, `sale`, `order`, `payment`), `related_id`, `generated_from_template_id`? | polymorphic | 2 |
+| **MediaAsset** | `company_id`, `storage_key`, `mime_type`, `size_bytes`, `width`, `height`, `kind` (`photo`, `video`, `floor_plan`, `render`, `brochure`, `tour_360`), `variants` jsonb (WebP sizes), `owner_type` (`site`, `building`, `unit_type`, `unit`), `owner_id`, `status` (`uploading`, `processing`, `ready`, `failed`), `is_published`, `tags` text[] | polymorphic owner | 1 |
+| **Document** | `company_id`, `type` (`id_copy`, `contract`, `other`), `storage_key`, `related_type` (`customer`, `sale`), `related_id`, `generated_from_template_id`? | polymorphic | 2 |
 | **ContractTemplate** | `company_id`, `name`, `language`, `body_html` with merge fields | used to render contract PDFs | 2 |
 | **NotificationLog** | `company_id`, `channel` (`sms`, `telegram`, `email`), `to`, `template`, `payload` jsonb, `status`, `provider_ref`, `sent_at` | audit of messages sent | 2 |
 
 ### Later phases
 
-Listed in the product documentation; fields will be designed when the phase starts: `Campaign`, `TrackingLink`, `AdSpend`, `MediaAlbum`, `Tour`, `PriceList`, `PriceRule`, `Allocation`, `Waitlist`, `Broker`, `Commission`, `RoutingRule`, `ActionPlan`, `Conversation`, `Message`, `HandoverTicket`, and `Lease` only if rentals are in scope (open question 3).
+Listed in the product documentation; fields will be designed when the phase starts: `Campaign`, `TrackingLink`, `AdSpend`, `MediaAlbum`, `Tour`, `PriceList`, `PriceRule`, `Allocation`, `Waitlist`, `Commission`, `RoutingRule`, `ActionPlan`, `Conversation`, `Message`, `HandoverTicket`.
 
-## ER diagram (Phase 0 and 1, plus catalog)
+## ER diagram (built tables and Phase 1)
 
 ```mermaid
 erDiagram
   COMPANY ||--o{ USER : employs
-  COMPANY ||--o{ PROJECT : owns
+  COMPANY ||--o{ SITE : owns
   COMPANY ||--o{ CUSTOMER : has
-  COMPANY ||--o{ PRODUCT : sells
 
-  PROJECT ||--o{ BUILDING : contains
-  PROJECT ||--o{ UNIT_TYPE : defines
-  PROJECT ||--o{ PAYMENT_PLAN_TEMPLATE : offers
+  SITE }o--o{ USER : "sold by"
+  SITE ||--o{ BUILDING : contains
+  SITE ||--o{ UNIT_TYPE : defines
+  SITE ||--o{ UNIT : "villas and homes"
   BUILDING ||--o{ FLOOR : has
-  FLOOR ||--o{ UNIT : has
-  UNIT_TYPE ||--o{ UNIT : types
-  UNIT ||--o{ PRICE_CHANGE : records
+  FLOOR |o--o{ UNIT : has
+  UNIT_TYPE |o--o{ UNIT : types
 
   CUSTOMER ||--o{ LEAD : raises
-  LEAD ||--o{ LEAD_ACTIVITY : logs
-  USER ||--o{ LEAD : "assigned to"
-  LEAD }o--o| UNIT : "interested in"
+  CUSTOMER ||--o{ CUSTOMER_ACTIVITY : "history of"
+  USER ||--o{ LEAD : "works and brought in"
+  LEAD }o--o| UNIT : "wants or holds"
+  LEAD |o--o{ FOLLOW_UP : plans
+  LEAD |o--o{ VISIT : books
 
+  SITE ||--o{ PAYMENT_PLAN_TEMPLATE : offers
   UNIT ||--o{ RESERVATION : "held by"
   CUSTOMER ||--o{ RESERVATION : makes
   UNIT ||--o| SALE : "sold in"
@@ -128,129 +125,31 @@ erDiagram
   PAYMENT_PLAN_TEMPLATE ||--o{ SALE : "used by"
   SALE ||--|{ INSTALLMENT : "scheduled as"
   INSTALLMENT ||--o{ PAYMENT : "paid by"
-
-  CUSTOMER ||--o{ ORDER : places
-  ORDER ||--|{ ORDER_ITEM : contains
-  PRODUCT ||--o{ ORDER_ITEM : "sold as"
-  SALE ||--o{ ORDER : "add-on"
-
+  PAYMENT ||--|{ PAYMENT_RECEIPT : "proved by"
   SALE ||--o{ DOCUMENT : has
   CUSTOMER ||--o{ DOCUMENT : has
-
-  COMPANY {
-    uuid id PK
-    string name
-    string slug UK
-    jsonb settings
-  }
-  USER {
-    uuid id PK
-    uuid company_id FK
-    string email UK
-    string role
-    string language
-  }
-  PROJECT {
-    uuid id PK
-    uuid company_id FK
-    jsonb name
-    string status
-    date expected_completion_date
-  }
-  BUILDING {
-    uuid id PK
-    uuid project_id FK
-    string name
-  }
-  FLOOR {
-    uuid id PK
-    uuid building_id FK
-    int number
-  }
-  UNIT_TYPE {
-    uuid id PK
-    uuid project_id FK
-    string kind
-    int bedrooms
-    numeric size_m2
-  }
-  UNIT {
-    uuid id PK
-    uuid floor_id FK
-    uuid unit_type_id FK
-    string code
-    numeric list_price
-    string status
-  }
-  CUSTOMER {
-    uuid id PK
-    uuid company_id FK
-    string full_name
-    string phone
-    string source
-  }
-  LEAD {
-    uuid id PK
-    uuid customer_id FK
-    uuid assigned_user_id FK
-    string stage
-    string source
-  }
-  RESERVATION {
-    uuid id PK
-    uuid unit_id FK
-    uuid customer_id FK
-    string status
-    timestamptz expires_at
-  }
-  SALE {
-    uuid id PK
-    uuid unit_id FK
-    uuid customer_id FK
-    numeric final_price
-    string status
-  }
-  INSTALLMENT {
-    uuid id PK
-    uuid sale_id FK
-    date due_date
-    numeric amount
-    string status
-  }
-  PAYMENT {
-    uuid id PK
-    uuid installment_id FK
-    numeric amount
-    string method
-    string status
-  }
-  PRODUCT {
-    uuid id PK
-    string sku
-    numeric price
-    int stock_qty
-  }
-  ORDER {
-    uuid id PK
-    uuid customer_id FK
-    numeric total
-    string status
-  }
 ```
 
-`company_id` is on every table except `COMPANY` itself; it is left out of most boxes above to keep the diagram readable.
+Everything from `PAYMENT_PLAN_TEMPLATE` down is planned. `company_id` is on every table except `COMPANY` itself and the join table `site_members`.
 
-## Constraints and integrity rules (Planned)
+## Constraints and integrity rules
 
-These are enforced in PostgreSQL, not only in application code:
+Enforced in PostgreSQL, not only in application code. **Built:**
+
+- **One buyer per home:** partial unique index `UQ_leads_home_holder` on `leads (unit_id)` for the stages from `reserved` on.
+- **Home codes unique per site**, building codes unique per site, site codes unique per company.
+- **A lost lead has a reason:** check constraint on `leads`.
+- **Interest is 1 to 5**, floors and percentages stay in range: check constraints.
+
+**Planned:**
 
 - **One active reservation per unit:** partial unique index `ON reservations (unit_id) WHERE status = 'active'`.
 - **One live sale per unit:** partial unique index `ON sales (unit_id) WHERE status <> 'cancelled'`.
 - **Reserve and sell atomically:** the service locks the unit row (`SELECT … FOR UPDATE`), checks status, writes the reservation or sale and updates `units.status` in one transaction.
-- **Unit codes unique per building:** `UNIQUE (building_id, code)`.
-- **Customer phone unique per company:** `UNIQUE (company_id, phone)`; duplicates found by normalized `+251` phone are merged, not inserted.
+- **Customer phone unique per company:** `UNIQUE (company_id, phone)`; today the API checks this; the index waits until old duplicates can be merged.
+- **A receipt counts once:** the same file (`sha256`) or the same bank and reference can't be used for two payments of a company.
 - **Payments are append-only:** no `DELETE` grant for the app role on `payments`; corrections are reversal rows with `reverses_payment_id`.
 - **Installments add up:** a check in the sales service (and a test) that the sum of installment amounts equals `sales.final_price`.
 - **Money is never negative** except reversal rows: `CHECK (amount > 0 OR reverses_payment_id IS NOT NULL)`.
-- **Foreign keys:** `ON DELETE RESTRICT` by default for business records; `CASCADE` only for pure children (floors of a building in a draft project, order items of an order).
-- **Soft delete** (`deleted_at`) for customers, projects, units and products, so history stays readable.
+- **Foreign keys:** `ON DELETE RESTRICT` by default for business records; `CASCADE` only for pure children (floors of a building).
+- **Soft delete** (`deleted_at`) for customers, sites and units, so history stays readable.

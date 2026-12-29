@@ -7,10 +7,11 @@
 ```
 real-sky/
 ├── frontend/              Vue 3 SPA
-│   └── src/{views,stores,router,api}
+│   └── src/{views,components,stores,router,api,lib}
 ├── backend/               NestJS API
-│   ├── src/{properties,customers,equipment-sales,common}
+│   ├── src/{properties,customers,common}
 │   ├── src/modules/{access,auth,users,roles,org,companies,activity}   user management
+│   ├── src/modules/{sites,leads}   sites and customer tracking
 │   ├── src/database/{data-source.ts,migrations/}
 │   └── test/              end-to-end tests
 ├── docs/                  This documentation
@@ -62,8 +63,6 @@ frontend/src/
 | Composables | `useX` | `useInventory` |
 | Enums | string values in snake_case | `'site_visit'` |
 
-The starter currently uses camelCase column names (TypeORM default). The planned switch to `SnakeNamingStrategy` happens with the first migration.
-
 ## Coding standards
 
 - TypeScript `strict` in both apps (the backend starter has `strictNullChecks` and `noImplicitAny` on; turn on full `strict` when adding ESLint).
@@ -87,7 +86,7 @@ The starter currently uses camelCase column names (TypeORM default). The planned
 
 ## Testing (Partly built)
 
-**Built:** Jest unit tests next to the code (`*.spec.ts`, `npm test`) and Jest + Supertest end-to-end tests against a real PostgreSQL database in `backend/test/` (`npm run test:e2e`, uses the `realsky_test` database, which it wipes). They cover the permission rules and the user management flows. The rest of this section is still planned.
+**Built:** Jest unit tests next to the code (`*.spec.ts`, `npm test`) and Jest + Supertest end-to-end tests against a real PostgreSQL database in `backend/test/` (`npm run test:e2e`, uses the `realsky_test` database, which it wipes). They cover the permission, pipeline, phone number and home code rules, and the user management, sites and customer tracking flows. The rest of this section is still planned.
 
 | Layer | Tool | What |
 | --- | --- | --- |
@@ -101,7 +100,7 @@ Must-have tests:
 - A user from company A can never read or change company B's records (one test per module).
 - Two parallel reservations for the same unit: one succeeds, one gets 409.
 - Installments always add up to the sale's final price.
-- Payment webhooks processed twice create one payment.
+- The same receipt can't be counted as two payments.
 - Ethiopian calendar conversion round-trips for known dates, including Pagume.
 
 ## Git workflow

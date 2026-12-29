@@ -139,7 +139,7 @@ sequenceDiagram
   participant Cache as Redis
   participant Buyer as Buyer's view
 
-  Buyer->>API: GET /projects/:id/inventory
+  Buyer->>API: GET /sites/:id/inventory
   API->>Cache: read inventory:{projectId}
   Cache-->>API: payload + version
   API-->>Buyer: statuses (colors every view)
@@ -150,9 +150,9 @@ sequenceDiagram
   Buyer->>Buyer: recolor that unit
 ```
 
-- **One source of truth:** `units.status` in PostgreSQL, changed only by the sales and reservation services inside a transaction (see [data model](data-model.md#constraints-and-integrity-rules-planned)).
-- **One read endpoint:** `GET /projects/:id/inventory` returns statuses and prices only (no geometry), a few KB per project, cached in Redis and tagged with a `version`.
-- **Live updates:** a Server-Sent Events stream `GET /projects/:id/inventory/stream` pushes `{ unitId, status, price, version }` when anything changes. SSE works over plain HTTP, reconnects on its own and is light on phones. If the stream drops, the client refetches when the version it holds is older than the server's.
+- **One source of truth:** `units.status` in PostgreSQL, changed only by the sales and reservation services inside a transaction (see [data model](data-model.md#constraints-and-integrity-rules)).
+- **One read endpoint:** `GET /sites/:id/inventory` returns statuses and prices only (no geometry), a few KB per project, cached in Redis and tagged with a `version`.
+- **Live updates:** a Server-Sent Events stream `GET /sites/:id/inventory/stream` pushes `{ unitId, status, price, version }` when anything changes. SSE works over plain HTTP, reconnects on its own and is light on phones. If the stream drops, the client refetches when the version it holds is older than the server's.
 - **Geometry is separate:** polygons, frames, model files and tour scenes change rarely, so they are served from the CDN with long cache lifetimes and a content hash in the URL. A status change never invalidates them.
 - **Public pages** see only `available` vs `not available`, never who reserved or the customer.
 
@@ -162,15 +162,15 @@ These extend the planned entities in [data model](data-model.md).
 
 | Entity | Key fields | Purpose |
 | --- | --- | --- |
-| **Scene** | `company_id`, `project_id`, `kind` (`compound_spin`, `building_spin`, `floor_plan`, `model_3d`, `site_map`), `owner_type` (`project`, `building`, `floor`), `owner_id`, `width`, `height`, `frame_count`, `status` (`draft`, `published`), `version` | One visual of something, such as "Block B spin" or "Floor 7 plan" |
+| **Scene** | `company_id`, `site_id`, `kind` (`compound_spin`, `building_spin`, `floor_plan`, `model_3d`, `site_map`), `owner_type` (`site`, `building`, `floor`), `owner_id`, `width`, `height`, `frame_count`, `status` (`draft`, `published`), `version` | One visual of something, such as "Block B spin" or "Floor 7 plan" |
 | **SceneFrame** | `scene_id`, `index`, `angle_deg`, `media_id` (the image), `is_default` | Each image in a spin; a floor plan has one frame |
 | **SceneRegion** | `scene_frame_id`, `target_type` (`building`, `floor`, `unit`, `villa`, `amenity`), `target_id`, `polygon` jsonb (`[[x,y], …]` in frame pixels), `label_anchor` jsonb | A tappable outline in one frame |
-| **ModelAsset** | `company_id`, `project_id`, `scene_id`, `media_id` (GLB), `lod_media_ids` jsonb, `size_bytes`, `triangle_count`, `mesh_map` jsonb (`meshName → {targetType, targetId}`), `camera_bookmarks` jsonb | A real-time 3D model and how its meshes map to units |
+| **ModelAsset** | `company_id`, `site_id`, `scene_id`, `media_id` (GLB), `lod_media_ids` jsonb, `size_bytes`, `triangle_count`, `mesh_map` jsonb (`meshName → {targetType, targetId}`), `camera_bookmarks` jsonb | A real-time 3D model and how its meshes map to units |
 | **Tour** | `company_id`, `unit_type_id` or `unit_id`, `start_node_id`, `plan_media_id`, `external_url` | A 360° tour for a unit type or a special unit |
 | **TourNode** | `tour_id`, `name` (jsonb am/en), `panorama_media_id`, `tiles_base_key`, `default_yaw`, `default_pitch`, `plan_x`, `plan_y` | One room |
 | **TourLink** | `from_node_id`, `to_node_id`, `yaw`, `pitch` | A door between rooms |
 | **TourHotspot** | `tour_node_id`, `kind` (`info`, `finish`, `link`), `yaw`, `pitch`, `content` jsonb | Pins inside a room |
-| **SiteFeature** | `company_id`, `project_id`, `kind` (`building_footprint`, `villa_plot`, `garden`, `road`, `amenity`), `target_id`, `geometry` (PostGIS or GeoJSON jsonb), `height_m` | Shapes on the real map |
+| **SiteFeature** | `company_id`, `site_id`, `kind` (`building_footprint`, `villa_plot`, `garden`, `road`, `amenity`), `target_id`, `geometry` (PostGIS or GeoJSON jsonb), `height_m` | Shapes on the real map |
 
 Notes:
 
@@ -254,15 +254,15 @@ A good shortcut for companies with a 3D artist: ask the artist to export an **ID
 
 | Method | Path | Who | Notes |
 | --- | --- | --- | --- |
-| GET | `/projects/:id/scenes` | staff, public (published) | list of scenes with frame URLs |
+| GET | `/sites/:id/scenes` | staff, public (published) | list of scenes with frame URLs |
 | GET | `/scenes/:id` | staff, public (published) | frames, regions, mesh map, bookmarks |
-| POST, PATCH | `/projects/:id/scenes`, `/scenes/:id` | CA | create and edit |
+| POST, PATCH | `/sites/:id/scenes`, `/scenes/:id` | CA | create and edit |
 | PUT | `/scene-frames/:id/regions` | CA | replace all regions in a frame (from the editor) |
 | POST | `/scenes/:id/copy-regions` | CA | copy regions from one frame to another |
 | POST | `/scenes/:id/publish` | CA | bump version |
-| GET | `/projects/:id/inventory/stream` | staff, public | SSE of status changes |
+| GET | `/sites/:id/inventory/stream` | staff, public | SSE of status changes |
 | GET, POST, PATCH | `/tours`, `/tours/:id`, `/tours/:id/nodes`, `/tour-nodes/:id/links`, `/tour-nodes/:id/hotspots` | CA (write), public (read published) | tour builder |
-| GET, PUT | `/projects/:id/site-features` | CA (write), public (read) | GeoJSON for the map |
+| GET, PUT | `/sites/:id/site-features` | CA (write), public (read) | GeoJSON for the map |
 | GET | `/public/:companySlug/units/:code` | public | deep link to one unit: card, tour, PDF link |
 
 ## Phased plan

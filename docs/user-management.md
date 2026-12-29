@@ -43,7 +43,7 @@ A role maps permission keys to scopes:
 { "customers.read": "team", "customers.update": "own", "customers.create": "company" }
 ```
 
-Scoped permissions apply to records that have an owner, team and branch (customers, properties, equipment sales, users and activity entries). Unscoped permissions are either held or not; they are stored with the value `company`.
+Scoped permissions apply to records that have an owner, team and branch (customers, properties, leads, follow-ups, visits, users and activity entries). Unscoped permissions are either held or not; they are stored with the value `company`.
 
 | Scope | Covers records where |
 | --- | --- |
@@ -73,7 +73,7 @@ How it is enforced in code (`modules/access/scope.ts`):
 | `users.suspend` | Yes | Suspend, reactivate or deactivate accounts. |
 | `users.reset_password` | Yes | Create a password reset link for a user. |
 | `users.manage_sessions` | Yes | See and sign out other users' devices. |
-| `users.transfer` | Yes | Move a user's customers, properties and sales to another user. |
+| `users.transfer` | Yes | Move a user's customers, open leads and properties to another user. |
 | `roles.read` | No | See roles and the permission matrix. |
 | `roles.manage` | No | Create, edit and delete custom roles. |
 | `branches.read` | No | See branches and offices. |
@@ -87,17 +87,24 @@ How it is enforced in code (`modules/access/scope.ts`):
 | `customers.update` | Yes | Edit customer records. |
 | `customers.delete` | Yes | Delete customer records. |
 | `customers.assign` | Yes | Give customers to another agent. |
+| `leads.read` | Yes | See leads, their history and the pipeline report. |
+| `leads.create` | No | Add leads, with a new or existing customer. |
+| `leads.update` | Yes | Edit leads, move them between stages and log calls and notes. |
+| `leads.assign` | Yes | Give leads to a salesperson. |
+| `leads.delete` | Yes | Delete leads added by mistake. |
+| `follow_ups.read` | Yes | See planned and finished follow-ups. |
+| `follow_ups.manage` | Yes | Plan, change and finish follow-ups. |
+| `visits.read` | Yes | See planned and past visits. |
+| `visits.manage` | Yes | Book, change and close visits. |
+| `sites.read` | No | See sites, buildings, homes and their prices. |
+| `sites.manage` | No | Add and edit sites, buildings, home types and homes. |
 | `properties.read` | Yes | See property listings. |
 | `properties.create` | No | Add property listings. |
 | `properties.update` | Yes | Edit listings, prices and status. |
 | `properties.delete` | Yes | Delete property listings. |
 | `properties.assign` | Yes | Give a listing to another agent. |
-| `equipment_sales.read` | Yes | See equipment and add-on sales. |
-| `equipment_sales.create` | No | Record new equipment sales. |
-| `equipment_sales.update` | Yes | Change equipment sales and their status. |
-| `equipment_sales.delete` | Yes | Delete equipment sales. |
 
-New modules (projects, units, reservations, payments) add their keys to `PERMISSIONS` in `modules/access/permissions.ts` and to the built-in roles in `modules/roles/system-roles.ts`. Existing companies need a migration that adds the new keys to their copies of the built-in roles.
+New modules (reservations, sales, payments) add their keys to `PERMISSIONS` in `modules/access/permissions.ts` and to the built-in roles in `modules/roles/system-roles.ts`. Existing companies need a migration that adds the new keys to their copies of the built-in roles, like `SitesAndCustomerTracking` does. It leaves custom roles alone.
 
 ## Built-in roles and the permission matrix
 
@@ -109,9 +116,9 @@ Every new company gets a copy of these roles. Apart from Owner, a company can ed
 | Company admin | `company_admin` | Runs the company account: users, roles, branches, teams and all records. |
 | Branch manager | `branch_manager` | Manages the staff, teams and records of one branch. |
 | Sales manager | `sales_manager` | Leads a sales team: coaches agents, assigns customers and listings, follows the team pipeline. |
-| Sales agent | `sales_agent` | Works their own customers and listings and records their own sales. |
-| Finance officer | `finance_officer` | Sees every sale and customer to follow up payments. Cannot change ownership. |
-| Front desk | `front_desk` | Registers walk-in customers and answers questions about listings. |
+| Sales agent | `sales_agent` | Brings customers in and works their own leads, visits and listings. |
+| Finance officer | `finance_officer` | Sees every customer and lead to follow up payments. Cannot change ownership. |
+| Front desk | `front_desk` | Registers walk-in customers, hands them to a salesperson and sees visits in the branch. |
 
 "Yes" means an unscoped permission is held; "—" means no access.
 
@@ -138,17 +145,24 @@ Every new company gets a copy of these roles. Apart from Owner, a company can ed
 | `customers.update` | Company | Company | Branch | Team | Own | — | — |
 | `customers.delete` | Company | Company | Branch | — | — | — | — |
 | `customers.assign` | Company | Company | Branch | Team | — | — | — |
+| `leads.read` | Company | Company | Branch | Team | Own | Company | Own |
+| `leads.create` | Yes | Yes | Yes | Yes | Yes | — | Yes |
+| `leads.update` | Company | Company | Branch | Team | Own | — | Own |
+| `leads.assign` | Company | Company | Branch | Branch | — | — | Branch |
+| `leads.delete` | Company | Company | Branch | — | — | — | — |
+| `follow_ups.read` | Company | Company | Branch | Team | Own | Own | — |
+| `follow_ups.manage` | Company | Company | Branch | Team | Own | Own | — |
+| `visits.read` | Company | Company | Branch | Branch | Own | — | Branch |
+| `visits.manage` | Company | Company | Branch | Team | Own | — | — |
+| `sites.read` | Yes | Yes | Yes | Yes | Yes | Yes | Yes |
+| `sites.manage` | Yes | Yes | — | — | — | — | — |
 | `properties.read` | Company | Company | Company | Company | Company | Company | Company |
 | `properties.create` | Yes | Yes | Yes | Yes | — | — | — |
 | `properties.update` | Company | Company | Branch | Team | Own | — | — |
 | `properties.delete` | Company | Company | Branch | — | — | — | — |
 | `properties.assign` | Company | Company | Branch | Team | — | — | — |
-| `equipment_sales.read` | Company | Company | Branch | Team | Own | Company | — |
-| `equipment_sales.create` | Yes | Yes | Yes | Yes | Yes | — | — |
-| `equipment_sales.update` | Company | Company | Branch | Team | Own | Company | — |
-| `equipment_sales.delete` | Company | Company | Branch | — | — | — | — |
 
-Why these defaults: everyone can see every listing (agents sell from the whole stock), but customers are private to the agent who brings them until a manager reassigns them. Finance sees all sales and customers to chase payments but can't move them between agents. These are the product's working assumptions, not confirmed rules (see [open questions](#defaults-chosen-and-what-is-still-open)).
+Why these defaults: everyone can see every listing (agents sell from the whole stock), but customers are private to the agent who brings them until a manager reassigns them. Finance sees all customers and leads to chase payments but can't move them between agents. These are the product's working assumptions, not confirmed rules (see [open questions](#defaults-chosen-and-what-is-still-open)).
 
 ## Rules that stop privilege escalation
 
@@ -203,7 +217,7 @@ Every status change other than to `active` ends all the person's sessions at onc
 
 ### Deactivating and handing over
 
-`POST /users/:id/deactivate` with `transferToUserId` moves the person's customers, properties and equipment sales to the new owner first. The records take the new owner's team and branch, so the new owner's manager sees them. Pending invitations are revoked. The same hand-over is available on its own (`POST /users/:id/transfer`), with switches per record type, for team changes or leave.
+`POST /users/:id/deactivate` with `transferToUserId` moves the person's customers, open leads with their follow-ups and visits, and properties to the new owner first. What already happened stays under the person who did it. The records take the new owner's team and branch, so the new owner's manager sees them. Pending invitations are revoked. The same hand-over is available on its own (`POST /users/:id/transfer`), with switches per record type, for team changes or leave.
 
 ## Sign-in, tokens and sessions
 
@@ -230,10 +244,11 @@ sequenceDiagram
 
 ## Who owns a sales record
 
-Customers, properties and equipment sales now carry `owner_user_id`, `team_id` and `branch_id` (`modules/access/ownership.ts`):
+Customers, properties, leads, follow-ups and visits carry `owner_user_id`, `team_id` and `branch_id` (`modules/access/ownership.ts`):
 
 - A new record is owned by its creator and takes the creator's team and branch.
 - `POST /customers/:id/assign` and `POST /properties/:id/assign` with `{ "userId": "…" }` give it to someone else, who must be active and inside the assigner's `*.assign` scope. The record takes the new owner's team and branch.
+- `POST /leads/:id/assign` works the same way and takes the lead's open plans along: see [handing work over](customer-tracking.md#handing-work-over).
 - These three columns are what `own`, `team` and `branch` scopes filter on.
 
 ## Activity log
@@ -242,7 +257,7 @@ Every change made through user management and the sales modules is written to `a
 
 `GET /activity` is scoped with `activity.read`: an agent sees their own actions, a sales manager their team's, a branch manager their branch's. Filters: person, record type, record id, action, date range.
 
-Actions logged today: `company.registered`, `company.updated`, `user.invited`, `user.invitation_resent`, `user.invitation_cancelled`, `user.joined`, `user.updated`, `user.profile_updated`, `user.role_changed`, `user.suspended`, `user.reactivated`, `user.deactivated`, `user.unlocked`, `user.password_changed`, `user.password_reset`, `user.password_reset_created`, `user.sessions_revoked`, `user.records_transferred`, `auth.refresh_reused`, `role.created`, `role.updated`, `role.deleted`, `branch.created`, `branch.updated`, `team.created`, `team.updated`, and `created`, `updated`, `deleted`, `assigned` for customers, properties and equipment sales.
+Actions logged today: `company.registered`, `company.updated`, `user.invited`, `user.invitation_resent`, `user.invitation_cancelled`, `user.joined`, `user.updated`, `user.profile_updated`, `user.role_changed`, `user.suspended`, `user.reactivated`, `user.deactivated`, `user.unlocked`, `user.password_changed`, `user.password_reset`, `user.password_reset_created`, `user.sessions_revoked`, `user.records_transferred`, `auth.refresh_reused`, `role.created`, `role.updated`, `role.deleted`, `branch.created`, `branch.updated`, `team.created`, `team.updated`, `created`, `updated`, `deleted` and `assigned` for customers and properties, `lead.created`, `lead.updated`, `lead.stage_changed`, `lead.assigned`, `lead.deleted`, `site.created`, `site.updated`, `site.members_added`, `site.member_removed`, and `created`, `updated` and `deleted` for buildings, home types and homes (`unit.generated` when many are added at once). Calls, follow-ups and visits are in the [customer's history](customer-tracking.md#concepts) instead.
 
 ## Data model
 
@@ -264,12 +279,13 @@ erDiagram
   users ||--o{ activity_logs : "did"
   users |o--o{ customers : owns
   users |o--o{ properties : owns
-  users |o--o{ equipment_sales : owns
+  users |o--o{ leads : works
+  users }o--o{ sites : "sells at"
 ```
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
-| `companies` | `name`, `slug` unique, `phone`, `city`, `status` (`active`, `suspended`), `settings` jsonb | Settings: `defaultLanguage`, `calendar`, `currency` (ETB), `inviteExpiryDays`, `maxFailedLogins`, `lockoutMinutes`. |
+| `companies` | `name`, `slug` unique, `phone`, `city`, `status` (`active`, `suspended`), `settings` jsonb | Settings: `defaultLanguage`, `calendar`, `currency` (ETB), `inviteExpiryDays`, `maxFailedLogins`, `lockoutMinutes`, `staleLeadDays`. |
 | `branches` | `company_id`, `name`, `code` (unique per company), `city`, `address`, `phone`, `manager_user_id`, `is_active` | A branch with active staff can't be closed (`BRANCH_HAS_STAFF`). |
 | `teams` | `company_id`, `branch_id`, `name` (unique per company), `description`, `leader_user_id`, `monthly_target_amount` numeric(14,2), `is_active` | The leader gets their role's `team` scope over the team even if they aren't a member. |
 | `roles` | `company_id`, `key` (unique per company), `name`, `description`, `is_system`, `is_locked`, `permissions` jsonb | `permissions` maps keys to scopes. |
@@ -278,7 +294,7 @@ erDiagram
 | `user_sessions` | `user_id`, `company_id`, `token_hash` unique, `previous_token_hash`, `user_agent`, `ip`, `last_used_at`, `expires_at`, `revoked_at`, `revoked_reason` | One row per signed-in device. |
 | `password_resets` | `user_id`, `token_hash` unique, `created_by_id`, `expires_at`, `used_at` | |
 | `activity_logs` | `company_id`, `actor_user_id`, `actor_branch_id`, `actor_team_id`, `action`, `entity_type`, `entity_id`, `summary`, `changes` jsonb, `ip`, `user_agent`, `created_at` | Append only. |
-| `customers`, `properties`, `equipment_sales` | now also `company_id`, `owner_user_id`, `team_id`, `branch_id` | Customer email is unique per company (it was unique across the whole table). |
+| `customers`, `properties`, `leads`, `follow_ups`, `visits` | also `company_id`, `owner_user_id`, `team_id`, `branch_id` | Customer email is unique per company (it was unique across the whole table). |
 
 ## API
 
@@ -314,7 +330,7 @@ Base URL `http://localhost:3000/api`. Every route needs `Authorization: Bearer <
 | --- | --- | --- | --- |
 | GET | `/users` | `users.read` | Filters: `q` (name, email, phone, employee code), `status` (comma list; default hides `deactivated`), `roleId`, `branchId`, `teamId`, `managerId`, `sort` (`fullName`, `createdAt`, `lastLoginAt`, `status`, `-` for descending) |
 | GET | `/users/summary` | `users.read` | Count per status within your scope |
-| GET | `/users/:id` | `users.read` | Adds `invitation`, `owned` record counts, `openSessions`, `directReports` |
+| GET | `/users/:id` | `users.read` | Adds `invitation`, `owned` record counts, `openSessions`, `directReports`, `sites` |
 | GET | `/users/:id/activity` | `users.read` + `activity.read` | What they did and what was done to them |
 | POST | `/users/invite` | `users.invite` | `fullName`, `email`, `roleId`, plus any profile field → `{ user, inviteUrl, expiresAt }` |
 | POST | `/users/:id/invitation` | `users.invite` | New link → `{ inviteUrl, expiresAt }` |
@@ -329,7 +345,7 @@ Base URL `http://localhost:3000/api`. Every route needs `Authorization: Bearer <
 | GET | `/users/:id/sessions` | `users.manage_sessions` | |
 | DELETE | `/users/:id/sessions` | `users.manage_sessions` | Sign out everywhere |
 | DELETE | `/users/:id/sessions/:sessionId` | `users.manage_sessions` | |
-| POST | `/users/:id/transfer` | `users.transfer` | `toUserId`, `customers?`, `properties?`, `equipmentSales?` (all true by default) → `{ customers, properties, equipmentSales }` counts |
+| POST | `/users/:id/transfer` | `users.transfer` | `toUserId`, `customers?`, `leads?`, `properties?` (all true by default) → `{ customers, leads, followUps, visits, properties }` counts |
 
 ### Roles, branches, teams, company, activity
 
@@ -353,7 +369,7 @@ Base URL `http://localhost:3000/api`. Every route needs `Authorization: Bearer <
 
 ### Sales records
 
-The starter routes for `/customers`, `/properties` and `/equipment-sales` keep their paths and bodies, but now need a token, check the `customers.*`, `properties.*` and `equipment_sales.*` permissions, return only records in scope, and set the owner on create. New: `POST /customers/:id/assign` and `POST /properties/:id/assign` with `{ userId }`.
+The routes for `/customers` and `/properties` need a token, check the `customers.*` and `properties.*` permissions, return only records in scope, and set the owner on create. Also: `POST /customers/:id/assign` and `POST /properties/:id/assign` with `{ userId }`. Leads, follow-ups and visits are in [customer tracking](customer-tracking.md#api), sites and homes in [sites](sites.md#api).
 
 ## Screens
 
@@ -408,6 +424,6 @@ These were decided to get a working module and are easy to change:
 - **Invitation and reset links are shown to the admin** until an email or SMS sender exists. Adding one means calling it where `inviteUrl` and `resetUrl` are created in `users.service.ts` and `auth.service.ts`.
 - **One company per user**, email unique across Real Estate Sky. A person who works for two companies needs two emails for now.
 - **Customers are private to their owner** for agents (see the matrix). Some agencies share leads across a branch; a company can change that in its own roles.
-- **Commission is one percentage per person.** Tiered or per-project commission belongs with the sales module.
+- **Commission is one percentage per person.** Tiered or per-site commission belongs with the sales module.
 - **Super admin** (Real Estate Sky staff across all companies) is not built. Companies are isolated by `company_id` in every query; PostgreSQL row-level security, described in [architecture](architecture.md#multi-tenancy-partly-built), is still planned as a backstop.
 - **Two-factor sign-in and rate limiting** (`@nestjs/throttler`) are not built yet. Lockout covers password guessing per account.

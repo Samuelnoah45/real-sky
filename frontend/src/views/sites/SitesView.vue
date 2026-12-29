@@ -59,7 +59,7 @@ async function add() {
         <div class="muted small">{{ SITE_KINDS[s.kind] }} · {{ BUILD_STATUSES[s.status] }}<template v-if="s.subCity"> · {{ s.subCity }}</template></div>
         <div class="stat-value">{{ s.units.available.toLocaleString() }}</div>
         <div class="stat-note">homes available</div>
-        <div class="muted small">{{ s.units.reserved }} reserved · {{ s.units.sold }} sold · {{ s.memberCount }} salespeople<template v-if="s.kind === 'compound'"> · {{ s.buildingCount }} blocks</template></div>
+        <div class="muted small">{{ s.units.reserved }} reserved · {{ s.units.sold }} sold · {{ s.memberCount }} {{ s.memberCount === 1 ? 'salesperson' : 'salespeople' }}<template v-if="s.kind === 'compound'"> · {{ s.buildingCount }} {{ s.buildingCount === 1 ? 'block' : 'blocks' }}</template></div>
       </RouterLink>
     </div>
 

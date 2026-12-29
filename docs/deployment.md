@@ -29,7 +29,7 @@ Each app gets a multi-stage `Dockerfile` (install → build → small runtime im
 Any cloud or a local Ethiopian host works, since everything is containers. Things to weigh:
 
 - **Latency to users in Ethiopia:** a data center close to East Africa, or at least a CDN with a nearby edge for media, makes the building map and photos feel faster.
-- **Payment callbacks:** Telebirr and Chapa must be able to reach the API's webhook URL over HTTPS.
+- **Webhooks:** Meta, and payment providers if online payment comes later, must be able to reach the API's webhook URL over HTTPS.
 - **Data rules:** check with the pilot company whether customer ID documents must stay in Ethiopia. **Open.**
 
 A simple first production setup: one VM or small cluster running `web`, `api` and `worker` with Docker Compose, a managed PostgreSQL, Redis, and an S3-compatible bucket with a CDN. Move to Kubernetes or a container platform only when one VM is not enough.
@@ -69,7 +69,7 @@ On merge to `main`:
 - Logs: structured JSON logs from NestJS, shipped to a log service; no personal data in logs.
 - Health checks: `GET /api/health` (database and Redis) for the load balancer.
 - Uptime checks on the public site and the API.
-- Alerts on failed jobs, webhook verification failures and payment mismatches.
+- Alerts on failed jobs, webhook verification failures and receipts left unchecked for days.
 
 ## Release checklist
 

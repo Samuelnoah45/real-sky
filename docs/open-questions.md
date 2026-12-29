@@ -5,19 +5,31 @@ These come from the product documentation. Each one changes part of the technica
 | # | Question | What it changes |
 | --- | --- | --- |
 | 1 | Who pays for Real Estate Sky: the company only, or do buyers also sign in? | Whether the buyer portal and `buyer` role are in the MVP; auth flows for customers (phone OTP vs email); public vs signed-in document access. |
-| 2 | Is "equipment" finishing materials and fixtures for buyers, or construction equipment the company rents or sells? | The Product/Order model. Finishing materials suggest a catalog sold as unit add-ons. Construction equipment suggests rentals with dates, deposits and availability. The starter's `EquipmentSale` stays as is until this is answered. |
-| 3 | Off-plan sales, rentals, or both? | Whether `Lease`, rent invoices and a tenant portal exist. The starter's `rented` status and `tenant`/`landlord` customer types come from this. |
 | 4 | How fancy should the visuals be in the MVP: simple colored floor maps, or 3D from day one? | The inventory endpoint payload, the floor plan editor and the media pipeline. [Visualization](visualization.md) proposes pre-rendered spins and SVG plans first, real-time 3D in phase 3. |
-| 5 | Which payment providers first: Telebirr, Chapa, or both? | Which payment adapters ship first. The design supports both behind one interface. |
 | 6 | Public marketplace across all companies, or only a page per company? | The `/public` API shape, search indexing and cross-tenant reads. |
 | 7 | Is there a first pilot company? | Seed data, the first deployment region and the default settings. |
 | 8 | Stay on NestJS, or switch to Laravel or Django? | The whole backend section. The docs assume NestJS, which the starter already uses. |
 | 9 | Which ad channels matter most (Facebook, TikTok, Telegram, YouTube, billboards, expos)? | Which tracked-link channels and integrations come first. |
-| 10 | Do developers work with outside brokers who need their own portal and commission? | `Broker`, `Allocation` and `Commission` entities and a `broker` role. |
 | 11 | 360° tours: own viewer, or embed tours made elsewhere? | Media storage size and the tour viewer component. [Visualization](visualization.md) proposes Photo Sphere Viewer with external links allowed. |
 | 12 | Which messaging apps does the unified inbox cover first? | Which messaging adapters ship first. |
 | 13 | Is the AI assistant in the first paid version, or later? | Whether an LLM provider, prompt storage and usage metering are in early phases. |
 | 14 | Who makes the renders: each company's architect, or a Real Estate Sky rendering service? | Onboarding cost, and whether ID-pass renders can be required for automatic unit mapping. |
+| 15 | Should the listings on the old Properties page move into Sites, and the page go? | Whether `properties` and its page, routes and permissions are removed. Leads and visits already point to sites and homes. |
+| 16 | Who checks an uploaded receipt before the payment counts? | The permission and the step between "uploaded" and "confirmed" in [payments](architecture.md#payments-planned). |
+| 17 | What happens to a receipt that is wrong, unreadable or used twice? | Whether it is rejected with a reason, sent back to the salesperson or reversed, and what the buyer is told. |
+
+## Answered
+
+Answers from Samuel on December 29, 2026. The numbers are the ones the questions had.
+
+| # | Question | Answer |
+| --- | --- | --- |
+| 2 | What is "equipment"? | There are no equipment sales. "Sales" means the salesperson who goes out and brings in customers. The equipment page, API and table are removed. |
+| 3 | Off-plan sales, rentals, or both? | Selling only. The `rented` status and the `tenant` and `landlord` customer types are removed. |
+| 5 | Which payment providers first? | Online payment waits. A buyer who has paid brings the receipt, the company uploads it, and payments are tracked from those receipts. |
+| 10 | Do developers work with outside brokers? | No. Every salesperson works for the real estate company. Each company has its own salespeople, grouped by branch and by site, and one person can sell at several sites. |
+
+A site is either a single apartment building or a compound. How each is set up is in [sites](sites.md).
 
 ## Technical choices that are assumed, not confirmed
 
