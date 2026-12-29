@@ -137,6 +137,8 @@ export class UnitsService {
   async remove(user: AuthUser, id: string) {
     const unit = await this.findOne(user, id);
     if (unit.status === UnitStatus.Reserved || unit.status === UnitStatus.Sold) throw new ConflictException({ code: 'UNIT_TAKEN', message: `${unit.code} is ${unit.status}, so it can't be deleted` });
+    const [past] = await this.units.query('SELECT 1 FROM reservations WHERE unit_id = $1 UNION SELECT 1 FROM sales WHERE unit_id = $1 LIMIT 1', [id]);
+    if (past) throw new ConflictException({ code: 'UNIT_HAS_HISTORY', message: `${unit.code} was reserved or sold before, so it stays on record. Mark it as not for sale instead.` });
     await this.units.delete({ id });
     await this.activity.log(user, { action: 'unit.deleted', entityType: 'unit', entityId: id, summary: `Deleted ${unit.code} at ${unit.site.name}` });
   }

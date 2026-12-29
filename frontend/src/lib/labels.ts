@@ -1,6 +1,6 @@
 // The words shown for the API's fixed values.
 import type {
-  ActivityType, Attention, BuildStatus, ContactOutcome, FloorUse, FollowUpType, LeadPriority, LeadSource, LeadStage, LostReason, SiteKind, UnitKind, UnitStatus, VisitKind, VisitStatus,
+  ActivityType, Attention, BuildStatus, ContactOutcome, FloorUse, FollowUpType, InstallmentStatus, LeadPriority, LeadSource, LeadStage, LostReason, PaymentMethod, PaymentStatus, ReservationStatus, SaleStatus, SiteKind, StageTrigger, UnitKind, UnitStatus, VisitKind, VisitStatus,
 } from '@/api/types';
 
 export const STAGES: Record<LeadStage, string> = {
@@ -10,6 +10,9 @@ export const STAGES: Record<LeadStage, string> = {
 export const STAGE_ORDER = Object.keys(STAGES) as LeadStage[];
 // Stages where the lead holds a home, so one has to be picked.
 export const HOME_STAGES: LeadStage[] = ['reserved', 'contract_signed', 'paying', 'handed_over'];
+
+// Stages a signed sale moves the lead through. They aren't set by hand.
+export const SALE_STAGES: LeadStage[] = ['contract_signed', 'paying', 'handed_over'];
 
 export const SOURCES: Record<LeadSource, string> = {
   field: 'Found by salesperson', referral: 'Referral', phone: 'Phoned us', walk_in: 'Walked in', telegram: 'Telegram', facebook: 'Facebook',
@@ -37,3 +40,15 @@ export const UNIT_KINDS: Record<UnitKind, string> = {
 export const HOUSE_KINDS: UnitKind[] = ['villa', 'townhouse', 'row_house'];
 export const UNIT_STATUSES: Record<UnitStatus, string> = { available: 'Available', reserved: 'Reserved', sold: 'Sold', blocked: 'Not for sale' };
 export const FLOOR_USES: Record<FloorUse, string> = { homes: 'Homes', shops: 'Shops', parking: 'Parking', shared: 'Shared area' };
+
+export const SALE_STATUSES: Record<SaleStatus, string> = { contract_signed: 'Contract signed', paying: 'Paying', completed: 'Fully paid', cancelled: 'Cancelled' };
+export const RESERVATION_STATUSES: Record<ReservationStatus, string> = { active: 'Reserved', converted: 'Sold', expired: 'Ran out', cancelled: 'Cancelled' };
+export const INSTALLMENT_STATUSES: Record<InstallmentStatus, string> = { paid: 'Paid', overdue: 'Overdue', partially_paid: 'Partly paid', due: 'Due today', upcoming: 'Coming up', waiting: 'Waiting for the building' };
+export const PAYMENT_STATUSES: Record<PaymentStatus, string> = { pending_confirmation: 'Finance is checking', confirmed: 'Confirmed', rejected: 'Sent back', reversed: 'Undone' };
+export const PAYMENT_METHODS: Record<PaymentMethod, string> = { bank_transfer: 'Bank transfer', cash: 'Cash', mobile_money: 'Mobile money', cheque: 'Cheque' };
+export const TRIGGERS: Record<StageTrigger, string> = { on_signing: 'On signing', after_signing: 'Some time after signing', on_date: 'On a fixed date', milestone: 'When the building reaches a stage' };
+// Suggestions only; any other name can be typed.
+export const BANKS = [
+  'Commercial Bank of Ethiopia', 'Awash Bank', 'Bank of Abyssinia', 'Dashen Bank', 'Cooperative Bank of Oromia', 'Hibret Bank', 'Wegagen Bank', 'Nib International Bank', 'Zemen Bank', 'Oromia Bank', 'Berhan Bank', 'Bunna Bank', 'Abay Bank', 'Telebirr', 'M-Pesa',
+];
+export const MILESTONES = ['Foundation finished', 'Structure finished', 'Roof finished', 'Walls and plaster finished', 'Finishing work finished', 'Ready for hand-over'];

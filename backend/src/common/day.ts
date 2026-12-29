@@ -11,3 +11,24 @@ export async function todayFor(m: EntityManager, userId: string): Promise<{ star
   );
   return day;
 }
+
+// Ethiopia has one time zone and no daylight saving, so due dates use this fixed offset.
+const ADDIS_OFFSET_MS = 3 * 3_600_000;
+const DAY_MS = 86_400_000;
+
+// A date in Addis Ababa as YYYY-MM-DD.
+export const addisDate = (at: Date = new Date()) => new Date(at.getTime() + ADDIS_OFFSET_MS).toISOString().slice(0, 10);
+
+// The last second of the day `days` from now in Addis Ababa.
+export function endOfDayIn(days: number, from: Date = new Date()): Date {
+  return new Date(Date.parse(`${addisDate(new Date(from.getTime() + days * DAY_MS))}T23:59:59Z`) - ADDIS_OFFSET_MS);
+}
+
+export const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+
+// The same day some months later. January 31 plus one month is the last day of February.
+export function addMonths(date: string, months: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(y, m + months, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastDay))).toISOString().slice(0, 10);
+}

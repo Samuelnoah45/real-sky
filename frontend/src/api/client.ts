@@ -30,7 +30,8 @@ async function send(path: string, init: RequestInit): Promise<Response> {
     ...init,
     credentials: 'include',
     headers: {
-      'Content-Type': 'application/json',
+      // The browser sets the type of a form itself, with the boundary between its parts.
+      ...(init.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
       ...init.headers,
     },
@@ -65,7 +66,7 @@ async function toError(res: Response, method: string, path: string): Promise<Api
   }
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
   const method = init.method ?? 'GET';
   let res = await send(path, init);
   // An expired access token gets one silent refresh and retry.
@@ -77,6 +78,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
   }
   if (!res.ok) throw await toError(res, method, path);
+  return res;
+}
+
+async function json<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await request(path, init);
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
@@ -90,10 +96,14 @@ export function query(params: Record<string, unknown>): string {
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>(path),
-  post: <T>(path: string, body: unknown = {}) => request<T>(path, { method: 'POST', body: JSON.stringify(body) }),
-  patch: <T>(path: string, body: unknown) => request<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
-  delete: <T = void>(path: string) => request<T>(path, { method: 'DELETE' }),
+  get: <T>(path: string) => json<T>(path),
+  post: <T>(path: string, body: unknown = {}) => json<T>(path, { method: 'POST', body: JSON.stringify(body) }),
+  patch: <T>(path: string, body: unknown) => json<T>(path, { method: 'PATCH', body: JSON.stringify(body) }),
+  delete: <T = void>(path: string) => json<T>(path, { method: 'DELETE' }),
+  // Sends fields together with a file.
+  form: <T>(path: string, body: FormData) => json<T>(path, { method: 'POST', body }),
+  // Private files can't be plain links, because the browser wouldn't send the access token.
+  file: async (path: string) => (await request(path)).blob(),
 };
 
 export function errorText(e: unknown): string {

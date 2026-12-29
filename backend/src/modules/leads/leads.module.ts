@@ -22,5 +22,6 @@ import { VisitsService } from './visits.service';
   imports: [TypeOrmModule.forFeature([Lead, CustomerActivity, FollowUp, Visit, Company]), CustomersModule, SitesModule],
   controllers: [LeadsController, FollowUpsController, VisitsController],
   providers: [LeadsService, LeadAccessService, HistoryService, FollowUpsService, VisitsService, CustomerTrackingService, LeadReportsService],
+  exports: [LeadsService, LeadAccessService, HistoryService],
 })
 export class LeadsModule {}

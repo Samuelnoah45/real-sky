@@ -30,7 +30,7 @@ export const PERMISSIONS: PermissionDefinition[] = [
   { key: 'users.suspend', group: 'Users', label: 'Suspend and deactivate', description: 'Suspend, reactivate or deactivate accounts.', scoped: true },
   { key: 'users.reset_password', group: 'Users', label: 'Reset passwords', description: 'Create a password reset link for a user.', scoped: true },
   { key: 'users.manage_sessions', group: 'Users', label: 'Manage sessions', description: "See and sign out other users' devices.", scoped: true },
-  { key: 'users.transfer', group: 'Users', label: 'Transfer records', description: "Move a user's customers, open leads and properties to another user.", scoped: true },
+  { key: 'users.transfer', group: 'Users', label: 'Transfer records', description: "Move a user's customers, open leads, running sales and properties to another user.", scoped: true },
   { key: 'roles.read', group: 'Roles', label: 'View roles', description: 'See roles and the permission matrix.', scoped: false },
   { key: 'roles.manage', group: 'Roles', label: 'Manage roles', description: 'Create, edit and delete custom roles.', scoped: false },
   // Organisation
@@ -59,6 +59,16 @@ export const PERMISSIONS: PermissionDefinition[] = [
   // Sites
   { key: 'sites.read', group: 'Sites', label: 'View sites', description: 'See sites, buildings, homes and their prices.', scoped: false },
   { key: 'sites.manage', group: 'Sites', label: 'Manage sites', description: 'Add and edit sites, buildings, home types and homes.', scoped: false },
+  // Sales and payments
+  { key: 'sales.read', group: 'Sales', label: 'View sales', description: 'See reservations, sales and their payment schedules.', scoped: true },
+  { key: 'sales.create', group: 'Sales', label: 'Record sales', description: 'Turn a lead they work into a signed sale, at the list price and on a company payment plan.', scoped: false },
+  { key: 'sales.update', group: 'Sales', label: 'Manage sales', description: 'Extend reservations, edit contract details and hand homes over.', scoped: true },
+  { key: 'sales.change_terms', group: 'Sales', label: 'Change price and schedule', description: 'Sell at another price, or give one buyer their own payment schedule.', scoped: true },
+  { key: 'sales.cancel', group: 'Sales', label: 'Cancel sales', description: 'Cancel a signed sale and free the home.', scoped: true },
+  { key: 'payment_plans.manage', group: 'Payments', label: 'Manage payment plans', description: 'Build payment plans and mark building stages as reached.', scoped: false },
+  { key: 'payments.read', group: 'Payments', label: 'View payments', description: 'See payments and open their receipts.', scoped: true },
+  { key: 'payments.record', group: 'Payments', label: 'Upload receipts', description: "Record a buyer's payment with its receipt, and correct one that was sent back.", scoped: true },
+  { key: 'payments.confirm', group: 'Payments', label: 'Check receipts', description: 'Confirm or reject receipts, and undo a payment confirmed by mistake.', scoped: false },
   { key: 'properties.read', group: 'Properties', label: 'View properties', description: 'See property listings.', scoped: true },
   { key: 'properties.create', group: 'Properties', label: 'Add properties', description: 'Add property listings.', scoped: false },
   { key: 'properties.update', group: 'Properties', label: 'Edit properties', description: 'Edit listings, prices and status.', scoped: true },

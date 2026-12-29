@@ -214,8 +214,15 @@ describe('Sites and customer tracking (e2e)', () => {
     expect([await unitStatus(ids.home1), await unitStatus(ids.home2)]).toEqual(['available', 'reserved']);
     await call('sara', 'patch', `/leads/${ids.hana}`, 422, { unitId: null });
 
-    const signed = await call('sara', 'patch', `/leads/${ids.hana}/stage`, 200, { stage: 'contract_signed' });
+    // Signing needs a sale, and the sale moves the lead.
+    expect((await call('sara', 'patch', `/leads/${ids.hana}/stage`, 422, { stage: 'contract_signed' })).code).toBe('SALE_REQUIRED');
+    const plan = await call('owner', 'post', '/payment-plans', 201, { name: 'All at once', stages: [{ label: 'Full price', percent: 100, trigger: 'on_signing' }] });
+    await call('sara', 'post', '/sales', 201, { leadId: ids.hana, paymentPlanId: plan.id });
+    const signed = await call('sara', 'get', `/leads/${ids.hana}`, 200);
+    expect(signed).toMatchObject({ stage: 'contract_signed' });
     expect(signed.wonAt).toBeTruthy();
+    expect((await call('sara', 'patch', `/leads/${ids.hana}/stage`, 409, { stage: 'contacted' })).code).toBe('LEAD_HAS_SALE');
+    expect((await call('sara', 'patch', `/leads/${ids.hana}`, 409, { unitId: ids.home1 })).code).toBe('LEAD_HAS_SALE');
     expect(await unitStatus(ids.home2)).toBe('sold');
   });
 

@@ -38,7 +38,7 @@ const DETAIL_FIELDS: (keyof User)[] = [
   'commissionRate', 'monthlyTargetAmount', 'monthlyTargetUnits', 'language',
 ];
 // Tables whose records belong to a user (owner_user_id), with their team and branch.
-const LABELS: Record<string, string> = { customers: 'customers', properties: 'properties', leads: 'open leads', followUps: 'follow-ups', visits: 'booked visits' };
+const LABELS: Record<string, string> = { customers: 'customers', properties: 'properties', leads: 'open leads', followUps: 'follow-ups', visits: 'booked visits', reservations: 'reservations', sales: 'running sales', payments: 'payments' };
 const OWNED_TABLES = { customers: 'customers', properties: 'properties' } as const;
 
 @Injectable()
@@ -403,7 +403,7 @@ export class UsersService {
         );
         moved[key] = Array.isArray(result) ? (result[1] ?? 0) : 0;
       }
-      // Open leads go together with the follow-ups and visits planned for them.
+      // Open leads go together with their follow-ups, visits, reservations and running sales.
       if (all || dto.leads) Object.assign(moved, await moveOpenWork(m, actor.companyId, from.id, to));
       await this.activity.log(actor, {
         action: 'user.records_transferred',
@@ -425,7 +425,8 @@ export class UsersService {
     const [open] = await this.dataSource.query(
       `SELECT (SELECT COUNT(*) FROM leads WHERE owner_user_id = $1 AND closed_at IS NULL)::int AS leads,
               (SELECT COUNT(*) FROM follow_ups WHERE owner_user_id = $1 AND status = 'open')::int AS "followUps",
-              (SELECT COUNT(*) FROM visits WHERE owner_user_id = $1 AND status = 'scheduled')::int AS visits`,
+              (SELECT COUNT(*) FROM visits WHERE owner_user_id = $1 AND status = 'scheduled')::int AS visits,
+              (SELECT COUNT(*) FROM sales WHERE owner_user_id = $1 AND status IN ('contract_signed', 'paying'))::int AS sales`,
       [userId],
     );
     return { ...out, ...open } as Record<string, number>;

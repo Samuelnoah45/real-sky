@@ -38,11 +38,12 @@ export class LeadReportsService {
     // got to before it was lost, so a lead lost after a site visit still counts as visited.
     const base = `WITH r AS (
       SELECT l.id, l.source, l.site_id, l.owner_user_id, l.brought_in_by_id, l.stage, l.lost_reason, l.first_contacted_at, l.created_at, l.won_at,
-             CASE WHEN l.won_at IS NOT NULL THEN COALESCE(u.price, l.budget, 0) ELSE 0 END AS value,
+             CASE WHEN l.won_at IS NOT NULL THEN COALESCE(sale.final_price, u.price, l.budget, 0) ELSE 0 END AS value,
              GREATEST(CASE WHEN l.stage <> 'lost' THEN l.stage END, h.furthest, CASE WHEN l.first_contacted_at IS NOT NULL THEN 'contacted'::lead_stage END, 'new'::lead_stage) AS furthest,
              EXISTS (SELECT 1 FROM visits v WHERE v.lead_id = l.id AND v.status = 'completed') AS visited
       FROM leads l
       LEFT JOIN units u ON u.id = l.unit_id
+      LEFT JOIN sales sale ON sale.lead_id = l.id AND sale.status <> 'cancelled'
       LEFT JOIN LATERAL (
         SELECT MAX(s.stage) AS furthest FROM customer_activities a
         CROSS JOIN LATERAL (VALUES ((a.meta->>'from')::lead_stage), ((a.meta->>'to')::lead_stage)) AS s(stage)

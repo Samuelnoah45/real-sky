@@ -11,6 +11,7 @@ import { CompaniesModule } from './modules/companies/companies.module';
 import { LeadsModule } from './modules/leads/leads.module';
 import { OrgModule } from './modules/org/org.module';
 import { RolesModule } from './modules/roles/roles.module';
+import { SalesModule } from './modules/sales/sales.module';
 import { SitesModule } from './modules/sites/sites.module';
 import { UsersModule } from './modules/users/users.module';
 import { PropertiesModule } from './properties/properties.module';
@@ -35,6 +36,7 @@ import { PropertiesModule } from './properties/properties.module';
     CustomersModule,
     SitesModule,
     LeadsModule,
+    SalesModule,
   ],
 })
 export class AppModule {}

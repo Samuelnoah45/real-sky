@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Patch } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
+import { IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { Repository } from 'typeorm';
 import { ActivityService, diff } from '../activity/activity.service';
 import { AuthUser } from '../access/auth-user';
@@ -16,6 +16,8 @@ class CompanySettingsDto {
   @IsOptional() @IsInt() @Min(3) @Max(20) maxFailedLogins?: number;
   @IsOptional() @IsInt() @Min(1) @Max(1440) lockoutMinutes?: number;
   @IsOptional() @IsInt() @Min(1) @Max(90) staleLeadDays?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(365) reservationDays?: number;
+  @IsOptional() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(999_999_999) reservationFee?: number;
 }
 
 class UpdateCompanyDto {

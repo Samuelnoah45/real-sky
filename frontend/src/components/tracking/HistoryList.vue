@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import { api, errorText, query } from '@/api/client';
 import type { HistoryItem, LeadSource, LeadStage, LostReason, Page, VisitKind } from '@/api/types';
-import { dateTime } from '@/lib/format';
+import { dateTime, day, money } from '@/lib/format';
 import { CONTACT_TYPES, INTEREST, LOST_REASONS, OUTCOMES, SOURCES, STAGES, VISIT_KINDS } from '@/lib/labels';
 
 // The story of a customer or lead, newest first. `version` reloads it after a change.
@@ -42,6 +42,20 @@ function headline(h: HistoryItem): string {
         no_show: "Didn't come to the visit",
         cancelled: 'Visit cancelled',
       }[String(m.event)] ?? 'Visit';
+    case 'reservation':
+      return m.event === 'expired' ? 'The reservation ran out, and the home is free again' : `Reservation extended${m.expiresAt ? ` until ${day(String(m.expiresAt))}` : ', with no end date'}`;
+    case 'sale':
+      return { signed: `Contract signed for ${m.unit}: ${money(Number(m.amount))}, ${m.plan}`, schedule_changed: 'Payment schedule changed', cancelled: `Sale of ${m.unit} cancelled` }[String(m.event)] ?? 'Sale';
+    case 'payment': {
+      const amount = money(Number(m.amount));
+      return {
+        uploaded: `Receipt uploaded for ${amount}`,
+        sent_again: `Receipt for ${amount} corrected and sent to finance again`,
+        confirmed: `Finance confirmed ${amount}`,
+        sent_back: `Finance sent back the receipt for ${amount}`,
+        reversed: `The payment of ${amount} was undone`,
+      }[String(m.event)] ?? 'Payment';
+    }
     default:
       return `${CONTACT_TYPES[h.type]}${h.direction === 'inbound' ? ' from the customer' : ''}`;
   }

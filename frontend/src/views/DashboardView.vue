@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Contact, Filter, House } from 'lucide-vue-next';
+import { Contact, Filter, HandCoins, House, Receipt } from 'lucide-vue-next';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { api, errorText } from '@/api/client';
-import type { FollowUp, LeadSummary, Page, PropertyStatus, Visit } from '@/api/types';
+import type { FollowUp, LeadSummary, Page, PaymentSummary, PropertyStatus, SalesSummary, Visit } from '@/api/types';
 import FollowUpList from '@/components/tracking/FollowUpList.vue';
 import VisitList from '@/components/tracking/VisitList.vue';
+import { shortMoney } from '@/lib/format';
 import { ATTENTION } from '@/lib/labels';
 import { useCustomersStore, usePropertiesStore } from '@/stores';
 import { useAuthStore } from '@/stores/auth';
@@ -16,7 +17,11 @@ const auth = useAuthStore();
 const leads = ref<LeadSummary | null>(null);
 const followUps = ref<FollowUp[]>([]);
 const visits = ref<Visit[]>([]);
+const sales = ref<SalesSummary | null>(null);
+const payments = ref<PaymentSummary | null>(null);
 const error = ref('');
+// Finance has receipts to check; everyone else has the ones sent back to them.
+const checks = auth.can('payments.confirm');
 
 const can = {
   properties: auth.can('properties.read'),
@@ -42,6 +47,8 @@ async function load() {
     );
   }
   if (can.visits) jobs.push(api.get<Page<Visit>>(`/visits?view=today&${mine}`).then((r) => (visits.value = r.data)));
+  if (auth.can('sales.read')) jobs.push(api.get<SalesSummary>('/sales/summary').then((r) => (sales.value = r)));
+  if (auth.can('payments.read')) jobs.push(api.get<PaymentSummary>('/payments/summary').then((r) => (payments.value = r)));
   if (can.properties) jobs.push(properties.fetchAll());
   if (can.customers) jobs.push(customers.fetchAll());
   try {
@@ -83,6 +90,16 @@ const buyers = computed(() => customers.items.filter((c) => c.type === 'buyer').
         <div class="stat-top">Customers <Contact class="icon" /></div>
         <div class="stat-value">{{ customers.items.length.toLocaleString() }}</div>
         <div class="stat-note">{{ buyers.toLocaleString() }} {{ buyers === 1 ? 'buyer' : 'buyers' }}</div>
+      </RouterLink>
+      <RouterLink v-if="payments" :to="`/payments?view=${checks ? 'pending_confirmation' : 'rejected'}`" class="card stat">
+        <div class="stat-top">{{ checks ? 'Receipts to check' : 'Receipts sent back' }} <Receipt class="icon" /></div>
+        <div class="stat-value">{{ (checks ? payments.waiting : payments.sentBack).count.toLocaleString() }}</div>
+        <div class="stat-note">{{ shortMoney((checks ? payments.waiting : payments.sentBack).amount) }}</div>
+      </RouterLink>
+      <RouterLink v-if="sales" to="/payments?view=overdue" class="card stat">
+        <div class="stat-top">Overdue payments <HandCoins class="icon" /></div>
+        <div class="stat-value">{{ shortMoney(sales.overdue) }}</div>
+        <div class="stat-note">{{ shortMoney(sales.dueSoon) }} due in 30 days</div>
       </RouterLink>
       <RouterLink v-if="can.properties" to="/properties" class="card stat">
         <div class="stat-top">Properties <House class="icon" /></div>

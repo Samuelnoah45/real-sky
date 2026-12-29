@@ -17,6 +17,9 @@ export enum ActivityType {
   Assigned = 'assigned',
   FollowUp = 'follow_up',
   Visit = 'visit',
+  Reservation = 'reservation',
+  Sale = 'sale',
+  Payment = 'payment',
 }
 
 export const CONTACT_TYPES = [ActivityType.Call, ActivityType.Sms, ActivityType.Telegram, ActivityType.WhatsApp, ActivityType.Email, ActivityType.Meeting];
@@ -35,7 +38,8 @@ export enum ContactDirection {
 }
 
 // Everything that happened with a customer, in order: calls, messages and notes people
-// log, plus the stage changes, hand-overs, follow-ups and visits Real Estate Sky adds itself.
+// log, plus the stage changes, hand-overs, follow-ups, visits, reservations, sales
+// and payments Real Estate Sky adds itself.
 // Append only. leadId is empty for contact that isn't about one lead.
 @Entity('customer_activities')
 @Index(['customerId', 'occurredAt'])

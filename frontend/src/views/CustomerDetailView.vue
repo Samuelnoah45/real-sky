@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { api, errorText } from '@/api/client';
-import type { CustomerOverview } from '@/api/types';
+import { api, errorText, query } from '@/api/client';
+import type { CustomerOverview, Page, Sale } from '@/api/types';
 import AppModal from '@/components/AppModal.vue';
+import PaidBar from '@/components/sales/PaidBar.vue';
 import FollowUpForm from '@/components/tracking/FollowUpForm.vue';
 import FollowUpList from '@/components/tracking/FollowUpList.vue';
 import HistoryList from '@/components/tracking/HistoryList.vue';
@@ -12,14 +13,15 @@ import LeadForm from '@/components/tracking/LeadForm.vue';
 import PersonSelect from '@/components/tracking/PersonSelect.vue';
 import VisitForm from '@/components/tracking/VisitForm.vue';
 import VisitList from '@/components/tracking/VisitList.vue';
-import { day, nullIfBlank, placeText } from '@/lib/format';
-import { STAGES } from '@/lib/labels';
+import { day, exactMoney, nullIfBlank, placeText } from '@/lib/format';
+import { SALE_STATUSES, STAGES } from '@/lib/labels';
 import { useAuthStore } from '@/stores/auth';
 
 const props = defineProps<{ id: string }>();
 const auth = useAuthStore();
 const router = useRouter();
 const data = ref<CustomerOverview | null>(null);
+const sales = ref<Sale[]>([]);
 const customer = computed(() => data.value?.customer);
 const error = ref('');
 const version = ref(0);
@@ -28,7 +30,9 @@ const dialog = ref<'edit' | 'assign' | 'lead' | 'follow-up' | 'visit' | null>(nu
 async function load() {
   error.value = '';
   try {
-    data.value = await api.get<CustomerOverview>(`/customers/${props.id}/overview`);
+    const [overview, bought] = await Promise.all([api.get<CustomerOverview>(`/customers/${props.id}/overview`), auth.can('sales.read') ? api.get<Page<Sale>>(`/sales${query({ customerId: props.id })}`) : null]);
+    data.value = overview;
+    sales.value = bought?.data ?? [];
     version.value++;
   } catch (e) {
     error.value = errorText(e);
@@ -90,6 +94,24 @@ const assign = () => run(() => api.post(`/customers/${props.id}/assign`, { userI
 
       <div class="columns">
         <div class="stack">
+          <div v-if="sales.length" class="card">
+            <h3>Homes bought</h3>
+            <ul class="items">
+              <li v-for="s in sales" :key="s.id" :class="{ closed: s.status === 'cancelled' }">
+                <div>
+                  <RouterLink :to="`/sales/${s.id}`"><strong>{{ placeText(s) }}</strong></RouterLink>
+                  <span class="badge" :class="`badge-${s.status}`">{{ SALE_STATUSES[s.status] }}</span>
+                  <span v-if="s.overdueAmount" class="badge badge-overdue">Overdue</span>
+                  <p class="muted small">
+                    {{ exactMoney(s.paidAmount) }} of {{ exactMoney(s.finalPrice) }} paid
+                    <template v-if="s.waitingAmount"> · {{ exactMoney(s.waitingAmount) }} with finance</template>
+                    <template v-if="s.nextDueOn"> · next {{ exactMoney(s.nextDueAmount) }} by {{ day(s.nextDueOn) }}</template>
+                  </p>
+                  <PaidBar :price="s.finalPrice" :paid="s.paidAmount" :waiting="s.waitingAmount" />
+                </div>
+              </li>
+            </ul>
+          </div>
           <div class="card">
             <h3>Leads</h3>
             <p v-if="!data.leads.length" class="muted">No leads yet.</p>

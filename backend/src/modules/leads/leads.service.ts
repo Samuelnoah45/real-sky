@@ -10,22 +10,34 @@ import { AuthUser } from '../access/auth-user';
 import { ownedBy, OwnershipService } from '../access/ownership';
 import { applyScope, inScope } from '../access/scope';
 import { Company } from '../companies/company.entity';
-import { SitesService } from '../sites/sites.service';
+import { closeReservation, liveSale, openReservation } from '../sales/holds';
+import { Payment } from '../sales/payment.entity';
+import { Reservation, ReservationStatus } from '../sales/reservation.entity';
+import { Sale } from '../sales/sale.entity';
+import { Place, SitesService } from '../sites/sites.service';
 import { Unit, UnitStatus } from '../sites/unit.entity';
 import { User } from '../users/user.entity';
 import { ActivityType } from './customer-activity.entity';
 import { Attention, ChangeStageDto, CreateLeadDto, LeadQueryDto, LogActivityDto, UpdateLeadDto } from './dto/tracking.dto';
 import { FollowUpsService } from './follow-ups.service';
-import { HistoryService } from './history.service';
+import { HistoryActor, HistoryService } from './history.service';
 import { LeadAccessService } from './lead-access.service';
 import { Lead, LeadSource } from './lead.entity';
 import { moveOpenWork } from './open-work';
-import { CLOSED_STAGES, holdsHome, isClosed, isWon, LeadStage, moveProblem, SELLING_STAGES, STAGE_ORDER } from './pipeline';
+import { CLOSED_STAGES, holdsHome, isClosed, isWon, LeadStage, LostReason, moveProblem, SELLING_STAGES, STAGE_ORDER } from './pipeline';
 import { customerCard, placeCard } from './subject';
 
 // Sources where a salesperson, and not the company, found the customer.
 const PERSONAL_SOURCES = [LeadSource.Field, LeadSource.Referral];
 const BOARD_COLUMN_SIZE = 50;
+
+export interface MoveOptions {
+  place?: Place | null;
+  lostReason?: LostReason | null;
+  note?: string;
+  // Extra details for the history entry, e.g. { automatic: true }.
+  meta?: Record<string, unknown>;
+}
 
 @Injectable()
 export class LeadsService {
@@ -156,9 +168,11 @@ export class LeadsService {
       await this.repo.manager.transaction(async (m) => {
         const locked = await this.lock(m, id);
         if (next.unitId !== undefined && next.unitId !== locked.unitId && holdsHome(locked.stage)) {
+          if (await liveSale(m, id)) throw this.hasSale();
           if (!next.unitId) throw this.refuse(moveProblem({ from: LeadStage.New, to: locked.stage, unitId: null })!);
           await this.release(m, locked.unitId);
-          await this.claim(m, next.unitId, locked.stage);
+          const unit = await this.claim(m, next.unitId, locked.stage);
+          await m.getRepository(Reservation).update({ leadId: id, status: ReservationStatus.Active }, { unitId: unit.id, price: unit.price });
         }
         await this.guardHome(() => m.getRepository(Lead).update({ id }, { ...next, lastActivityAt: new Date() }));
         await this.activity.log(user, { action: 'lead.updated', entityType: 'lead', entityId: id, summary: `Updated the lead for ${lead.customer.fullName}`, changes }, m);
@@ -167,46 +181,26 @@ export class LeadsService {
     return this.saved(user, id);
   }
 
-  // Moves a lead to another stage. From Reserved to Handed over the lead holds its home:
-  // the home shows as reserved, then sold, and nobody else can reserve it.
+  // Moves a lead to another stage by hand. Reserving a home also makes the reservation, and
+  // leaving Reserved ends it. From the signed contract on, the sale moves the lead.
   async changeStage(user: AuthUser, id: string, dto: ChangeStageDto) {
     const lead = await this.access.lead(user, id, 'leads.update');
     const place = dto.unitId && dto.unitId !== lead.unitId ? await this.sites.resolvePlace(user.companyId, { unitId: dto.unitId }, lead) : null;
+    const settings = await this.settings(user.companyId);
     await this.repo.manager.transaction(async (m) => {
       const current = await this.lock(m, id);
-      const unitId = place ? place.unitId : current.unitId;
-      const problem = moveProblem({ from: current.stage, to: dto.stage, unitId, lostReason: dto.lostReason });
-      if (problem) throw this.refuse(problem);
-
-      if (holdsHome(current.stage) && (!holdsHome(dto.stage) || unitId !== current.unitId)) await this.release(m, current.unitId);
-      if (holdsHome(dto.stage)) {
-        if (holdsHome(current.stage) && unitId === current.unitId) await m.getRepository(Unit).update({ id: unitId! }, { status: heldStatus(dto.stage) });
-        else await this.claim(m, unitId!, dto.stage);
+      if (await liveSale(m, id)) throw this.hasSale();
+      if (current.stage !== dto.stage && isWon(dto.stage)) {
+        throw new UnprocessableEntityException({ code: 'SALE_REQUIRED', message: 'Record the sale first, with its price and payment plan. The lead then moves by itself.' });
       }
-
-      const now = new Date();
-      await this.guardHome(() =>
-        m.getRepository(Lead).update({ id }, {
-          ...(place ?? {}),
-          stage: dto.stage,
-          stageChangedAt: now,
-          lastActivityAt: now,
-          lostReason: dto.stage === LeadStage.Lost ? dto.lostReason : null,
-          wonAt: isWon(dto.stage) ? current.wonAt ?? now : null,
-          closedAt: isClosed(dto.stage) ? now : null,
-        }),
-      );
-      await this.history.record(m, user, {
-        customerId: current.customerId,
-        leadId: id,
-        type: ActivityType.StageChange,
-        body: dto.note?.trim() ?? '',
-        meta: { from: current.stage, to: dto.stage, ...(dto.stage === LeadStage.Lost ? { lostReason: dto.lostReason } : {}) },
-      });
-      // Nothing is left to do for a lost lead.
-      if (dto.stage === LeadStage.Lost) {
-        await m.query(`UPDATE follow_ups SET status = 'cancelled', result = 'Lead lost', closed_at = now(), closed_by_id = $2, updated_at = now() WHERE lead_id = $1 AND status = 'open'`, [id, user.id]);
-        await m.query(`UPDATE visits SET status = 'cancelled', feedback = 'Lead lost', closed_at = now(), updated_at = now() WHERE lead_id = $1 AND status = 'scheduled'`, [id]);
+      if (current.stage === LeadStage.Reserved && current.stage !== dto.stage) {
+        const ended = await closeReservation(m, id, ReservationStatus.Cancelled, dto.note?.trim() || 'The lead was moved back or lost');
+        if (ended) await this.activity.log(user, { action: 'reservation.cancelled', entityType: 'reservation', entityId: ended.id, summary: `Ended the reservation for ${lead.customer.fullName}` }, m);
+      }
+      await this.move(m, user, current, dto.stage, { place, lostReason: dto.lostReason, note: dto.note });
+      if (dto.stage === LeadStage.Reserved) {
+        const made = await openReservation(m, user.id, current, place?.unitId ?? current.unitId!, settings);
+        await this.activity.log(user, { action: 'reservation.created', entityType: 'reservation', entityId: made.id, summary: `Reserved a home for ${lead.customer.fullName}` }, m);
       }
       await this.activity.log(user, {
         action: 'lead.stage_changed',
@@ -217,6 +211,60 @@ export class LeadsService {
       }, m);
     });
     return this.saved(user, id);
+  }
+
+  // The move itself, inside a transaction that has locked the lead. From Reserved to Handed
+  // over the lead holds its home: the home shows as reserved, then sold, and nobody else can
+  // reserve it.
+  async move(m: EntityManager, actor: HistoryActor, current: Lead, to: LeadStage, { place, lostReason, note, meta }: MoveOptions = {}) {
+    const id = current.id;
+    const unitId = place ? place.unitId : current.unitId;
+    const problem = moveProblem({ from: current.stage, to, unitId, lostReason });
+    if (problem) throw this.refuse(problem);
+
+    if (holdsHome(current.stage) && (!holdsHome(to) || unitId !== current.unitId)) await this.release(m, current.unitId);
+    if (holdsHome(to)) {
+      if (holdsHome(current.stage) && unitId === current.unitId) await m.getRepository(Unit).update({ id: unitId! }, { status: heldStatus(to) });
+      else await this.claim(m, unitId!, to);
+    }
+
+    const now = new Date();
+    await this.guardHome(() =>
+      m.getRepository(Lead).update({ id }, {
+        ...(place ?? {}),
+        stage: to,
+        stageChangedAt: now,
+        lastActivityAt: now,
+        lostReason: to === LeadStage.Lost ? lostReason : null,
+        wonAt: isWon(to) ? current.wonAt ?? now : null,
+        closedAt: isClosed(to) ? now : null,
+      }),
+    );
+    await this.history.record(m, actor, {
+      customerId: current.customerId,
+      leadId: id,
+      type: ActivityType.StageChange,
+      body: note?.trim() ?? '',
+      meta: { from: current.stage, to, ...(to === LeadStage.Lost ? { lostReason } : {}), ...meta },
+    });
+    // Nothing is left to do for a lost lead.
+    if (to === LeadStage.Lost) {
+      await m.query(`UPDATE follow_ups SET status = 'cancelled', result = 'Lead lost', closed_at = now(), closed_by_id = $2, updated_at = now() WHERE lead_id = $1 AND status = 'open'`, [id, actor.id]);
+      await m.query(`UPDATE visits SET status = 'cancelled', feedback = 'Lead lost', closed_at = now(), updated_at = now() WHERE lead_id = $1 AND status = 'scheduled'`, [id]);
+    }
+  }
+
+  // Frees the home of a lead whose reservation or sale ended: the lead is lost when there is
+  // a reason for that, and otherwise goes back to where it was before it was reserved.
+  async letGo(m: EntityManager, actor: HistoryActor, lead: Lead, options: MoveOptions = {}) {
+    if (options.lostReason) return this.move(m, actor, lead, LeadStage.Lost, options);
+    const [visit] = await m.query(`SELECT 1 FROM visits WHERE lead_id = $1 AND status = 'completed' LIMIT 1`, [lead.id]);
+    return this.move(m, actor, lead, visit ? LeadStage.SiteVisit : LeadStage.Contacted, options);
+  }
+
+  // Loads a lead for a change and keeps others from changing it until the transaction ends.
+  lock(m: EntityManager, id: string) {
+    return m.getRepository(Lead).findOneOrFail({ where: { id }, lock: { mode: 'pessimistic_write' } });
   }
 
   // Gives the lead to another salesperson, with its open follow-ups and booked visits. The
@@ -263,6 +311,10 @@ export class LeadsService {
   async remove(user: AuthUser, id: string) {
     const lead = await this.access.lead(user, id, 'leads.delete');
     if (holdsHome(lead.stage)) throw new ConflictException({ code: 'LEAD_HOLDS_HOME', message: 'This lead holds a home. Move it back or mark it as lost instead.' });
+    const m = this.repo.manager;
+    if ((await m.getRepository(Sale).existsBy({ leadId: id })) || (await m.getRepository(Payment).existsBy({ leadId: id }))) {
+      throw new ConflictException({ code: 'LEAD_HAS_MONEY', message: 'This lead has a sale or payments on record, so it stays. Mark it as lost instead.' });
+    }
     await this.repo.delete({ id });
     await this.activity.log(user, { action: 'lead.deleted', entityType: 'lead', entityId: id, summary: `Deleted the lead for ${lead.customer.fullName}` });
   }
@@ -345,9 +397,12 @@ export class LeadsService {
     return qb;
   }
 
+  private async settings(companyId: string) {
+    return (await this.companies.findOneByOrFail({ id: companyId })).settings;
+  }
+
   private async quietDays(companyId: string) {
-    const company = await this.companies.findOneByOrFail({ id: companyId });
-    return company.settings.staleLeadDays ?? 7;
+    return (await this.settings(companyId)).staleLeadDays ?? 7;
   }
 
   // ---------- rules ----------
@@ -376,14 +431,11 @@ export class LeadsService {
     if (!person) throw new BadRequestException({ code: 'USER_NOT_FOUND', message: 'Pick someone who works at this company' });
   }
 
-  private lock(m: EntityManager, id: string) {
-    return m.getRepository(Lead).findOneOrFail({ where: { id }, lock: { mode: 'pessimistic_write' } });
-  }
-
   private async claim(m: EntityManager, unitId: string, stage: LeadStage) {
     const unit = await m.getRepository(Unit).findOneOrFail({ where: { id: unitId }, lock: { mode: 'pessimistic_write' } });
     if (unit.status !== UnitStatus.Available) throw this.homeTaken(unit.code, unit.status);
     await m.getRepository(Unit).update({ id: unitId }, { status: heldStatus(stage) });
+    return unit;
   }
 
   private async release(m: EntityManager, unitId: string | null) {
@@ -402,6 +454,10 @@ export class LeadsService {
 
   private homeTaken(what: string, status: string) {
     return new ConflictException({ code: 'HOME_NOT_AVAILABLE', message: `${what} is ${status}. Pick a home that is available.` });
+  }
+
+  private hasSale() {
+    return new ConflictException({ code: 'LEAD_HAS_SALE', message: 'This customer has signed. Open the sale to hand the home over or cancel it.' });
   }
 
   private refuse(problem: { code: string; message: string }) {

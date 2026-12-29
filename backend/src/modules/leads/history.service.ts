@@ -19,6 +19,9 @@ export interface HistoryEntry {
   occurredAt?: Date;
 }
 
+// Who did it. The id is empty for what Real Estate Sky does by itself, such as ending a reservation.
+export type HistoryActor = { id: string | null; companyId: string };
+
 const FAILED = [ContactOutcome.NoAnswer, ContactOutcome.WrongNumber];
 
 // Writes the customer history and keeps the lead's dates in step with it.
@@ -26,7 +29,7 @@ const FAILED = [ContactOutcome.NoAnswer, ContactOutcome.WrongNumber];
 export class HistoryService {
   constructor(@InjectRepository(CustomerActivity) private readonly repo: Repository<CustomerActivity>) {}
 
-  async record(m: EntityManager, user: AuthUser, entry: HistoryEntry) {
+  async record(m: EntityManager, user: HistoryActor, entry: HistoryEntry) {
     const occurredAt = entry.occurredAt ?? new Date();
     const row = await m.getRepository(CustomerActivity).save(
       m.getRepository(CustomerActivity).create({
@@ -56,7 +59,7 @@ export class HistoryService {
   }
 
   // Moves an open lead forward to a stage it has clearly reached. Never moves it back.
-  async advance(m: EntityManager, user: AuthUser, leadId: string, to: LeadStage) {
+  async advance(m: EntityManager, user: HistoryActor, leadId: string, to: LeadStage) {
     const lead = await m.getRepository(Lead).findOne({ where: { id: leadId }, lock: { mode: 'pessimistic_write' } });
     if (!lead || isClosed(lead.stage) || stageRank(lead.stage) >= stageRank(to)) return;
     await m.getRepository(Lead).update({ id: leadId }, { stage: to, stageChangedAt: new Date() });

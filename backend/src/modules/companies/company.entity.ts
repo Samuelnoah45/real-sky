@@ -15,6 +15,10 @@ export interface CompanySettings {
   lockoutMinutes: number;
   // Days without any activity before an open lead counts as quiet.
   staleLeadDays: number;
+  // How long a home is held for a buyer. 0 means until someone ends the reservation.
+  reservationDays: number;
+  // What a buyer pays to hold a home. 0 means there is no fee.
+  reservationFee: number;
 }
 
 export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
@@ -25,6 +29,8 @@ export const DEFAULT_COMPANY_SETTINGS: CompanySettings = {
   maxFailedLogins: 5,
   lockoutMinutes: 15,
   staleLeadDays: 7,
+  reservationDays: 7,
+  reservationFee: 0,
 };
 
 @Entity('companies')

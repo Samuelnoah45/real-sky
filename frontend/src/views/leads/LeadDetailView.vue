@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router';
 import { api, errorText } from '@/api/client';
 import type { LeadDetail, LeadStage } from '@/api/types';
 import AppModal from '@/components/AppModal.vue';
+import LeadDeal from '@/components/sales/LeadDeal.vue';
 import FollowUpForm from '@/components/tracking/FollowUpForm.vue';
 import FollowUpList from '@/components/tracking/FollowUpList.vue';
 import HistoryList from '@/components/tracking/HistoryList.vue';
@@ -161,6 +162,7 @@ async function remove() {
         </div>
 
         <div class="stack">
+          <LeadDeal v-if="auth.can('sales.read')" :lead="lead" :version="version" @changed="changed" />
           <div class="card">
             <div class="page-header">
               <h3>Follow-ups</h3>

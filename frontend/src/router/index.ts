@@ -34,6 +34,10 @@ const router = createRouter({
     { path: '/reports/leads', name: 'lead-report', component: () => import('@/views/leads/LeadReportView.vue'), meta: { permission: 'leads.read' } },
     { path: '/sites', name: 'sites', component: () => import('@/views/sites/SitesView.vue'), meta: { permission: 'sites.read' } },
     { path: '/sites/:id', name: 'site', component: () => import('@/views/sites/SiteDetailView.vue'), meta: { permission: 'sites.read' }, props: true },
+    { path: '/sales', name: 'sales', component: () => import('@/views/sales/SalesView.vue'), meta: { permission: 'sales.read' } },
+    { path: '/sales/:id', name: 'sale', component: () => import('@/views/sales/SaleDetailView.vue'), meta: { permission: 'sales.read' }, props: true },
+    { path: '/payments', name: 'payments', component: () => import('@/views/sales/PaymentsView.vue'), meta: { permission: 'payments.read' } },
+    { path: '/payment-plans', name: 'payment-plans', component: () => import('@/views/sales/PaymentPlansView.vue'), meta: { permission: 'sales.read' } },
 
     { path: '/profile', name: 'profile', component: () => import('@/views/admin/ProfileView.vue') },
     { path: '/users', name: 'users', component: () => import('@/views/admin/UsersView.vue'), meta: { permission: 'users.read' } },

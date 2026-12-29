@@ -357,7 +357,7 @@ function open(next: Tab) {
             </select>
           </label>
           <label class="check"><input v-model="transfer.customers" type="checkbox" /> Customers ({{ user.owned.customers }})</label>
-          <label class="check"><input v-model="transfer.leads" type="checkbox" /> Open leads ({{ user.owned.leads }}), with {{ user.owned.followUps }} follow-ups and {{ user.owned.visits }} booked visits</label>
+          <label class="check"><input v-model="transfer.leads" type="checkbox" /> Open leads ({{ user.owned.leads }}), with {{ user.owned.followUps }} follow-ups, {{ user.owned.visits }} booked visits and {{ user.owned.sales }} running sales</label>
           <label class="check"><input v-model="transfer.properties" type="checkbox" /> Properties ({{ user.owned.properties }})</label>
           <div class="actions"><button class="btn btn-primary">Move records</button></div>
         </form>

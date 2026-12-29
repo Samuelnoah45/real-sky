@@ -24,6 +24,12 @@ export function laterDay(days: number, hour: number): string {
 // Turns empty strings from form fields into null, or drops them.
 export const nullIfBlank = <T extends object>(form: T) => Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v === '' ? null : v]));
 export const dropBlank = <T extends object>(form: T) => Object.fromEntries(Object.entries(form).filter(([, v]) => v !== '' && v !== null && v !== undefined));
+// Today's date in Addis Ababa, as the API counts it.
+export const todayInAddis = () => new Date(Date.now() + 3 * 3_600_000).toISOString().slice(0, 10);
+// Amounts are compared in santim, so 0.1 + 0.2 is 0.3.
+export const santim = (n: number) => Math.round(n * 100);
+export const exactMoney = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ETB`);
+
 export const numberOrNull = (v: string | number) => (v === '' ? null : Number(v));
 
 interface PlaceLike {

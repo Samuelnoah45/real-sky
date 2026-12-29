@@ -121,7 +121,7 @@ export interface User {
 
 export interface UserDetail extends User {
   invitation: { sentAt: string; expiresAt: string; expired: boolean } | null;
-  owned: { customers: number; properties: number; leads: number; followUps: number; visits: number };
+  owned: { customers: number; properties: number; leads: number; followUps: number; visits: number; sales: number };
   sites: { id: string; name: string }[];
   openSessions: number;
   directReports: number;
@@ -261,7 +261,7 @@ export type ContactOutcome = 'reached' | 'no_answer' | 'call_back' | 'wrong_numb
 export type FollowUpType = 'call' | 'message' | 'meeting' | 'send_info' | 'paperwork' | 'other';
 export type VisitKind = 'site' | 'office' | 'customer' | 'virtual';
 export type VisitStatus = 'scheduled' | 'completed' | 'no_show' | 'cancelled';
-export type ActivityType = 'note' | 'call' | 'sms' | 'telegram' | 'whatsapp' | 'email' | 'meeting' | 'lead_created' | 'stage_change' | 'assigned' | 'follow_up' | 'visit';
+export type ActivityType = 'note' | 'call' | 'sms' | 'telegram' | 'whatsapp' | 'email' | 'meeting' | 'lead_created' | 'stage_change' | 'assigned' | 'follow_up' | 'visit' | 'reservation' | 'sale' | 'payment';
 
 export interface CustomerCard {
   id: string;
@@ -401,4 +401,155 @@ export interface LeadReport {
   bySite: ReportRow[];
   byPerson: (ReportRow & { broughtIn: number; broughtInWon: number; overdueFollowUps: number })[];
   lostReasons: { reason: LostReason; n: number }[];
+}
+
+// ---------- Sales and payments ----------
+
+export type StageTrigger = 'on_signing' | 'after_signing' | 'on_date' | 'milestone';
+export interface PlanStage {
+  label: string;
+  percent: number;
+  trigger: StageTrigger;
+  after?: number | null;
+  unit?: 'days' | 'months' | null;
+  date?: string | null;
+  milestone?: string | null;
+}
+export interface PaymentPlan {
+  id: string;
+  siteId: string | null;
+  siteName: string | null;
+  name: string;
+  description: string | null;
+  stages: PlanStage[];
+  isActive: boolean;
+  saleCount: number;
+}
+export interface ScheduledPart {
+  sequence: number;
+  label: string;
+  amount: number;
+  dueOn: string | null;
+  milestone: string | null;
+}
+export type InstallmentStatus = 'paid' | 'overdue' | 'partially_paid' | 'due' | 'upcoming' | 'waiting';
+export interface Installment extends ScheduledPart {
+  id: string;
+  paidAmount: number;
+  leftAmount: number;
+  status: InstallmentStatus;
+}
+export interface DueInstallment extends Installment, Place {
+  saleId: string;
+  leadId: string;
+  customer: CustomerCard;
+  ownerName: string | null;
+}
+export type ReservationStatus = 'active' | 'converted' | 'expired' | 'cancelled';
+export interface Reservation extends Place {
+  id: string;
+  leadId: string;
+  customerId: string;
+  customer: CustomerCard;
+  ownerName: string | null;
+  status: ReservationStatus;
+  price: number | null;
+  feeAmount: number;
+  expiresAt: string | null;
+  timeUp: boolean;
+  notes: string | null;
+  closedAt: string | null;
+  closedReason: string | null;
+  paidAmount: number;
+  waitingAmount: number;
+  createdAt: string;
+}
+export type SaleStatus = 'contract_signed' | 'paying' | 'completed' | 'cancelled';
+export interface Sale extends Place {
+  id: string;
+  leadId: string;
+  customerId: string;
+  customer: CustomerCard;
+  ownerName: string | null;
+  soldByName: string | null;
+  contractNumber: string | null;
+  signedOn: string;
+  listPrice: number;
+  finalPrice: number;
+  discountAmount: number;
+  paidAmount: number;
+  waitingAmount: number;
+  leftAmount: number;
+  overdueAmount: number;
+  nextDueOn: string | null;
+  nextDueAmount: number | null;
+  planName: string;
+  status: SaleStatus;
+  handedOverOn: string | null;
+  notes: string | null;
+  cancelledAt: string | null;
+  cancelledReason: string | null;
+}
+export interface SaleDetail extends Sale {
+  installments: Installment[];
+  can: { update: boolean; changeTerms: boolean; cancel: boolean; record: boolean };
+}
+export interface SalesSummary {
+  sales: number;
+  sold: number;
+  paid: number;
+  waiting: number;
+  left: number;
+  overdue: number;
+  overdueSales: number;
+  dueSoon: number;
+}
+export type PaymentStatus = 'pending_confirmation' | 'confirmed' | 'rejected' | 'reversed';
+export type PaymentMethod = 'bank_transfer' | 'cash' | 'mobile_money' | 'cheque';
+export interface Receipt {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  uploadedAt: string;
+}
+export interface Payment extends Place {
+  id: string;
+  leadId: string;
+  customerId: string;
+  customer: CustomerCard;
+  saleId: string | null;
+  reservationId: string | null;
+  sale: { id: string; finalPrice: number; paidAmount: number; status: SaleStatus } | null;
+  amount: number;
+  method: PaymentMethod;
+  bank: string;
+  reference: string | null;
+  paidOn: string;
+  status: PaymentStatus;
+  note: string | null;
+  rejectedReason: string | null;
+  reversesPaymentId: string | null;
+  ownerName: string | null;
+  uploadedByName: string | null;
+  checkedByName: string | null;
+  checkedAt: string | null;
+  createdAt: string;
+  receipts: Receipt[];
+  sameReference: boolean;
+  canCorrect: boolean;
+}
+export interface PaymentSummary {
+  waiting: { count: number; amount: number };
+  sentBack: { count: number; amount: number };
+  received: number;
+}
+export interface WaitingMilestone {
+  siteId: string;
+  siteName: string;
+  buildingId: string | null;
+  buildingName: string | null;
+  milestone: string;
+  installments: number;
+  amount: number;
 }
