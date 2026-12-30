@@ -43,6 +43,7 @@ The starter on `main` is a working skeleton:
 - **Sales and payments (Built):** payment plans built by each company, reservations that run out, sales with their installments, and payments tracked from uploaded receipts once finance has checked them. See [sales and payments](sales-and-payments.md).
 - **Database (Built):** PostgreSQL 16 in Docker Compose. The schema comes from TypeORM migrations in `backend/src/database/migrations`.
 - **Tests (Built, partly):** unit tests for the permission, pipeline, phone number, home code, payment schedule and file type rules, and end-to-end tests for user management, sites, customer tracking, and sales and payments (`npm test`, `npm run test:e2e` in `backend/`).
-- **Not built yet:** payment reminders, contracts as PDF, online payment, media, i18n, email and SMS sending, row-level security and CI.
+- **CI (Built, partly):** GitHub Actions runs the backend build, unit tests and end-to-end tests, and the frontend type check and build, on every pull request and on `main` (`.github/workflows/ci.yml`).
+- **Not built yet:** payment reminders, contracts as PDF, online payment, media, i18n, email and SMS sending, row-level security, linting and deployment from CI.
 
 The first version's single `Property` entity is still there next to sites, and nothing links the two (see [data model](data-model.md#from-the-starter-to-the-planned-model)).
