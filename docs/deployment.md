@@ -36,6 +36,8 @@ A simple first production setup: one VM or small cluster running `web`, `api` an
 
 ## CI/CD (GitHub Actions)
 
+**Built:** `.github/workflows/ci.yml` runs on every pull request and on pushes to `main`. It builds the backend, runs its unit tests and its end-to-end tests against a PostgreSQL 16 service container, and type checks and builds the frontend. Linting, frontend tests, Playwright and everything under "On merge to `main`" are still planned.
+
 On every pull request:
 
 1. Install with `npm ci` in `frontend/` and `backend/` (cached).

@@ -102,4 +102,3 @@ All routes are under `/api` and need a sign-in token, except `/auth/*`. The user
 - Reminders to buyers before a payment is due and when it is late
 - Email and SMS sending for invitations and resets
 - Site photos and documents
-- CI
